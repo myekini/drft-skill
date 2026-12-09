@@ -1,0 +1,27 @@
+{
+  "name": "drft",
+  "version": "0.1.0",
+  "description": "Tailor your resume to any job without inventing facts or losing your voice. A zero-token checker blocks phantom metrics, borrowed claims and title creep, and every application is tracked.",
+  "author": { "name": "DRFT", "url": "https://drft.io" },
+  "homepage": "https://drft.io/skill",
+  "repository": "https://github.com/myekini/drft-skill",
+  "license": "MIT",
+  "keywords": ["resume","cv","job-search","tailor-resume","ats","career","job-application","ai-slop","writing"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "DRFT",
+    "shortDescription": "Tailored. Not invented.",
+    "longDescription": "Tailor your resume to any job description without the AI making things up.\n\nDRFT proposes small edits to lines you already wrote, in your own voice. A checker that runs without AI blocks phantom metrics, borrowed claims, title creep and silent deletions before you see them. Every application keeps its own version.",
+    "developerName": "DRFT",
+    "category": "Productivity",
+    "capabilities": ["Resume tailoring", "Resume slop lint", "Application tracking"],
+    "websiteURL": "https://drft.io/skill",
+    "defaultPrompt": [
+      "Set up DRFT with my resume.",
+      "Check my resume for AI slop.",
+      "Tailor my resume for this job description.",
+      "How well do I match this role, honestly?",
+      "Show me every application I've sent."
+    ]
+  }
+}

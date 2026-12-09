@@ -1,0 +1,176 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { numbers, terms } from '../plugins/drft/skills/drft/scripts/lib/text.mjs';
+import { assignIds, parseResume, render } from '../plugins/drft/skills/drft/scripts/lib/resume.mjs';
+import { checkEdit, checkStuffing, lintResume } from '../plugins/drft/skills/drft/scripts/lib/tells.mjs';
+import { measureVoice } from '../plugins/drft/skills/drft/scripts/lib/voice.mjs';
+import { parseEdits, parsePlan, setEditStatus } from '../plugins/drft/skills/drft/scripts/lib/workspace.mjs';
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const cli = path.join(root, 'plugins/drft/skills/drft/scripts/drft.mjs');
+const example = fs.readFileSync(path.join(root, 'examples/alex-morgan.md'), 'utf8');
+
+function ctx(facts = '', job = '', keywords = []) {
+  const resume = parseResume(assignIds(example).text);
+  return {
+    resume,
+    voice: measureVoice(resume),
+    resumeText: resume.lines.map((l) => l.text).join('\n'),
+    facts,
+    job,
+    keywords,
+  };
+}
+const tells = (findings) => findings.map((f) => f.tell);
+const edit = (target, before, after) => ({ id: 'e1', target, before, after, hide: false, status: 'proposed' });
+
+test('numbers keep their unit, so 40% never matches 40 pipelines', () => {
+  assert.deepEqual([...numbers('40 pipelines for six teams')].sort(), ['40', '6']);
+  assert.ok(numbers('up 40%').has('40%'));
+  assert.ok(numbers('up 40 percent').has('40%'));
+  assert.ok(numbers('400M events').has('400m'));
+  assert.ok(numbers('400 million events').has('400m'));
+  assert.ok(numbers('saved $2.4M').has('$2.4m'));
+  assert.ok(numbers('1,200 users').has('1200'));
+  assert.ok(!numbers('up 40%').has('40'));
+});
+
+test('terms find tools and names, not ordinary words or units', () => {
+  const found = [...terms('Built ETL on Kubernetes with Node.js and C++ serving 400M events').values()];
+  assert.deepEqual(found.sort(), ['C++', 'ETL', 'Kubernetes', 'Node.js']);
+  assert.equal(terms('Built data pipelines.').size, 0);
+});
+
+test('ids are assigned once, kept, and never put on headings or the header', () => {
+  const { text, added } = assignIds(example);
+  assert.equal(added, 7);
+  const again = assignIds(text);
+  assert.equal(again.added, 0);
+  assert.equal(again.text, text);
+  const resume = parseResume(text);
+  assert.ok(resume.lines.filter((l) => l.kind !== 'bullet' && l.kind !== 'para').every((l) => !l.id));
+});
+
+test('locked roles are locked', () => {
+  const c = ctx();
+  const locked = [...c.resume.byId.values()].find((l) => l.text.startsWith('Led a team of four'));
+  assert.ok(locked.locked);
+  assert.deepEqual(tells(checkEdit(edit(locked.id, locked.text, 'Led a team of four.'), c)), ['locked-line']);
+});
+
+test('an edit using only confirmed facts passes', () => {
+  const c = ctx('- f1: Built about 40 data pipelines, used by six product teams.');
+  const line = [...c.resume.byId.values()].find((l) => l.text === 'Built data pipelines for product teams.');
+  assert.deepEqual(checkEdit(edit(line.id, line.text, 'Built 40 data pipelines used by six product teams.'), c), []);
+});
+
+test('phantom metric: a number nobody gave it is blocked, and the job description is named', () => {
+  const c = ctx('- f1: Built about 40 data pipelines.', 'Improve data quality by 40% a year.');
+  const line = [...c.resume.byId.values()].find((l) => l.text.startsWith('Worked with stakeholders'));
+  const findings = checkEdit(edit(line.id, line.text, 'Worked with stakeholders to improve data quality by 40%.'), c);
+  assert.deepEqual(tells(findings), ['phantom-metric']);
+  assert.ok(findings[0].block);
+  assert.match(findings[0].message, /job description/);
+});
+
+test('borrowed claim, title creep and silent deletion are blocked', () => {
+  const c = ctx('', 'Kubernetes required.', ['Kubernetes']);
+  const line = [...c.resume.byId.values()].find((l) => l.text.startsWith('Built batch ETL'));
+  const found = tells(checkEdit(edit(line.id, line.text, 'Led batch ETL on Kubernetes for product teams.'), c));
+  assert.ok(found.includes('borrowed-claim'));
+  assert.ok(found.includes('title-creep'));
+  assert.ok(found.includes('silent-deletion')); // 400M is gone
+});
+
+test('style tells warn without blocking', () => {
+  const c = ctx();
+  const line = [...c.resume.byId.values()].find((l) => l.text.startsWith('Worked with stakeholders'));
+  const findings = checkEdit(edit(line.id, line.text, 'I spearheaded various data quality wins — seamlessly.'), c);
+  const found = tells(findings);
+  for (const t of ['buzzword-soup', 'i-slip', 'vague-quantifier', 'em-dash']) assert.ok(found.includes(t), t);
+  assert.ok(findings.every((f) => !f.block));
+});
+
+test('a stale edit is blocked', () => {
+  const c = ctx();
+  const line = [...c.resume.byId.values()][1];
+  assert.deepEqual(tells(checkEdit(edit(line.id, 'Some older text.', line.text + ' Again.'), c)), ['stale-edit']);
+});
+
+test('keyword stuffing is caught across the whole version', () => {
+  const built = 'Spark. Spark jobs. Spark tuning. More Spark.';
+  assert.equal(checkStuffing(built, 'Spark.', ['Spark']).length, 1);
+  assert.equal(checkStuffing('Spark and Spark.', 'Spark.', ['Spark']).length, 0);
+});
+
+test('lint finds slop in a resume without any AI', () => {
+  const resume = parseResume(fs.readFileSync(path.join(root, 'examples/slop-resume.md'), 'utf8'));
+  const results = lintResume(resume);
+  const all = results.flatMap((r) => r.findings.map((f) => f.tell));
+  for (const t of ['buzzword-soup', 'weak-opener', 'vague-quantifier', 'i-slip', 'em-dash', 'no-result']) assert.ok(all.includes(t), t);
+  assert.equal(lintResume(parseResume(example)).flatMap((r) => r.findings).filter((f) => f.tell === 'buzzword-soup').length, 0);
+});
+
+test('edits and plans parse, and status changes touch only the heading', () => {
+  const text = '## e1 · b4 · proposed\nbefore: a\nafter: b\n\n## e2 · hide b1 · proposed\nwhy: space';
+  const edits = parseEdits(text);
+  assert.equal(edits.length, 2);
+  assert.equal(edits[1].hide, true);
+  assert.match(setEditStatus(text, ['e2'], 'accepted'), /## e2 · hide b1 · accepted/);
+  const plan = parsePlan('## Requirements\n- [x] Pipelines — b1, b3\n- [ ] Kubernetes — gap\n## Keywords\nSpark, Kafka');
+  assert.deepEqual(plan.requirements[0].ids, ['b1', 'b3']);
+  assert.deepEqual(plan.keywords, ['Spark', 'Kafka']);
+});
+
+test('render hides lines for one version and drops a section left empty', () => {
+  const resume = parseResume(assignIds(example).text);
+  const summary = [...resume.byId.values()][0];
+  const out = render(resume, { hidden: new Set([summary.id]) });
+  assert.ok(!out.includes('## Summary'));
+  assert.ok(!out.includes('{#'));
+  assert.ok(out.includes('## Education'));
+});
+
+test('end to end: init, new, check, accept, build, match, status', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
+  const run = (...a) => execFileSync(process.execPath, [cli, '--dir', dir, ...a], { encoding: 'utf8' });
+  run('init', path.join(root, 'examples/alex-morgan.md'));
+  fs.writeFileSync(path.join(dir, 'facts.md'), '- f1: Built about 40 data pipelines, used by six product teams.\n');
+  run('new', 'Ledgerline', 'Senior Data Engineer');
+  const [slug] = fs.readdirSync(path.join(dir, 'applications'));
+  const folder = path.join(dir, 'applications', slug);
+  fs.writeFileSync(path.join(folder, 'plan.md'), '## Requirements\n- [x] Pipelines at scale — b4\n- [ ] Kubernetes — gap\n## Keywords\nSpark\n');
+  fs.writeFileSync(path.join(folder, 'edits.md'), [
+    '## e1 · b4 · proposed', 'before: Built data pipelines for product teams.', 'after: Built 40 data pipelines used by six product teams.', '',
+    '## e2 · b3 · proposed', 'before: Worked with stakeholders to improve data quality.', 'after: Worked with stakeholders to improve data quality by 40%.',
+  ].join('\n'));
+
+  const check = spawnSync(process.execPath, [cli, '--dir', dir, 'check', slug], { encoding: 'utf8' });
+  assert.equal(check.status, 1);
+  assert.match(check.stdout, /Phantom metric/);
+
+  run('accept', slug, 'all');
+  const edits = fs.readFileSync(path.join(folder, 'edits.md'), 'utf8');
+  assert.match(edits, /## e1 · b4 · accepted/);
+  assert.match(edits, /## e2 · b3 · proposed/);
+
+  run('build', slug);
+  const built = fs.readFileSync(path.join(folder, 'resume.md'), 'utf8');
+  assert.match(built, /Built 40 data pipelines used by six product teams\./);
+  assert.doesNotMatch(built, /by 40%/);
+  assert.match(fs.readFileSync(path.join(folder, 'resume.html'), 'utf8'), /<li>Built 40 data pipelines/);
+  assert.match(fs.readFileSync(path.join(dir, 'resume.md'), 'utf8'), /Built data pipelines for product teams\. \{#b4\}/);
+
+  const match = JSON.parse(run('match', slug, '--json'));
+  assert.equal(match.coverage, 50);
+  assert.equal(match.ofWhatYouHave, 100);
+  assert.deepEqual(match.gaps, ['Kubernetes']);
+
+  run('status', slug, 'applied');
+  assert.match(fs.readFileSync(path.join(dir, 'applications.md'), 'utf8'), /Ledgerline \| Senior Data Engineer \| applied/);
+});

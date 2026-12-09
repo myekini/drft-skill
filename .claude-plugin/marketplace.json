@@ -1,0 +1,16 @@
+{
+  "name": "drft",
+  "owner": {
+    "name": "DRFT",
+    "url": "https://drft.io"
+  },
+  "description": "DRFT for Claude Code: tailor your resume without inventing facts or losing your voice.",
+  "plugins": [
+    {
+      "name": "drft",
+      "source": "./plugins/drft",
+      "description": "Tailor your resume to any job without inventing facts or losing your voice. A zero-token checker blocks phantom metrics, borrowed claims and title creep. Every application tracked.",
+      "category": "Productivity"
+    }
+  ]
+}
