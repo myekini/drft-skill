@@ -4,12 +4,12 @@
     "name": "DRFT",
     "url": "https://usedrft.com"
   },
-  "description": "DRFT for Claude Code: tailor your resume without inventing facts or losing your voice.",
+  "description": "DRFT for Claude Code: a better resume for every job, in your voice, never invented.",
   "plugins": [
     {
       "name": "drft",
       "source": "./plugins/drft",
-      "description": "Tailor your resume to any job without inventing facts or losing your voice. A zero-token checker blocks phantom metrics, borrowed claims and title creep. Every application tracked.",
+      "description": "Tailor your resume to any job the way a resume expert would: most relevant first, real results, no filler, in your voice. It never invents numbers, tools or titles. A zero-token checker holds that line, and every application is tracked.",
       "category": "Productivity"
     }
   ]

@@ -1,7 +1,7 @@
 {
   "name": "drft-resume",
   "version": "0.3.0",
-  "description": "Find resume slop and tailor your resume without inventing facts. The zero-token checker behind the DRFT skill.",
+  "description": "A resume editor for Claude and Codex: tailors your resume to any job in your voice, without inventing facts. The zero-token checker behind the DRFT skill.",
   "type": "module",
   "bin": {
     "drft": "plugins/drft/skills/drft/scripts/drft.mjs",
@@ -24,8 +24,9 @@
     "cv",
     "ats",
     "job-search",
-    "ai-slop",
+    "resume-tailoring",
     "claude",
+    "codex",
     "skill",
     "lint"
   ],
