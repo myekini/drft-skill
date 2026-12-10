@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 · 2026-12-10
+
+DRFT now improves a resume the way a good resume editor would, not just checks it. The checker still stops only one thing: facts you didn't give it.
+
+- **Move** a line within its role, so the most relevant comes first: `## e2 · move b4` with `to: before b2`.
+- **Add** a line built from facts.md: `## e3 · add after b3` with `facts: f2`. New lines get the same checks as reworded ones, and must cite a fact. `drft match` can cite them by edit id.
+- **Resume checks** in `drft lint`, from recruiter and coach advice: repeated opener, too many bullets in a role, full street address. They warn and never block.
+- The tailor playbook now works in a recruiter's order: most relevant first, stronger lines, what's missing, then trim. It asks for missing facts with a question bank (size, change, who, scope, fit).
+
 ## 0.2.0 · 2026-12-10
 
 Closes the ways around the checker, and cuts the commands from 12 to 8.

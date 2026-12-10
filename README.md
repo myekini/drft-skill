@@ -20,9 +20,9 @@
 
 ## Tailored. Not invented.
 
-**DRFT is a free resume skill for Claude Code and Codex.** It tailors the resume you already have: small edits, in your own style, using facts you wrote or confirmed.
+**DRFT is a free resume skill for Claude Code and Codex.** Paste a job description and it improves your resume the way a good resume editor would: results first, the most relevant line at the top of each role, no filler, and every requirement you meet easy to see. It still sounds like you.
 
-Every proposed edit goes through a checker written in code. Invented numbers, borrowed tools and inflated scope are blocked before you see the suggestion. You decide which edits to accept. Each job keeps its own version.
+It never invents. Numbers, tools, titles and scope come only from your resume or facts you confirm. When a line needs a number it doesn't have, it asks you. A checker written in code checks every edit before you see it, so you can explain every line in the interview. You decide what to accept, and each job keeps its own version.
 
 ## Install
 
@@ -90,7 +90,7 @@ DRFT lint · slop-resume.md · 6 lines · no AI used
 
 Prefer no download? Paste your resume at [usedrft.com/skill](https://usedrft.com/skill): the same checker runs in your browser and nothing is uploaded.
 
-Standalone lint finds writing tells such as buzzwords, vague quantifiers and weak openers. Detecting invented facts needs your original resume and confirmed facts, which the skill checks during tailoring.
+Standalone lint finds writing tells such as buzzwords, vague quantifiers and weak openers, plus the [resume checks](#resume-checks) recruiters ask for. Detecting invented facts needs your original resume and confirmed facts, which the skill checks during tailoring.
 
 ## How it works
 
@@ -110,7 +110,7 @@ A tailoring session goes like this:
 
 1. **Map the job.** Every requirement is matched to the lines that prove it, or marked as a gap.
 2. **Ask first.** If a line would be stronger with a number DRFT doesn't have, it asks you. Your answer goes into `facts.md` and carries over to every future application.
-3. **Propose edits.** A few small changes, in your voice, using only your facts.
+3. **Improve it.** Rewords weak lines with your facts, moves the most relevant line to the top of each role, adds a line for something you told it that the job asks for, and hides what doesn't fit this job. All in your voice.
 4. **Check.** `drft check` runs on every edit before you see it. Blocked edits are fixed or dropped.
 5. **You decide.** Accept or keep your own wording, edit by edit. Each decision rewrites the tailored resume as Markdown and a print-ready HTML page.
 
@@ -163,6 +163,18 @@ DRFT check · Ledgerline · Senior Data Engineer  · no AI used
 
 Examples for each are in [reference/tells.md](plugins/drft/skills/drft/reference/tells.md).
 
+### Resume checks
+
+Beyond the tells, `drft lint` flags what a recruiter or resume coach would point out. These warn and never block:
+
+| Check | What it catches |
+|---|---|
+| No result | A bullet with no number or outcome |
+| Wall of text | A line over 35 words |
+| Repeated opener | Two bullets in one role starting with the same word |
+| Too many bullets | More than five in one role |
+| Street address | A full street address. City and country are enough |
+
 ## Honest match
 
 `drft match` reports two numbers:
@@ -187,7 +199,7 @@ Your agent runs these for you. To run one yourself, use `npx drft-resume` in pla
 | Command | Does |
 |---|---|
 | `drft init <resume.md> --source <original.txt>` | Set up, measure your style, and check the import against the original. Run `drft init` alone after you edit `resume.md` or `facts.md` |
-| `drft lint [file]` | Find resume slop in any resume. `--tells` lists all 12 |
+| `drft lint [file]` | Find resume slop and common resume problems in any resume. `--tells` lists all 12 tells |
 | `drft new "Company" "Role"` | Start an application |
 | `drft check <app>` | Check proposed edits, the import and the version to send. Exits 1 if anything is blocked |
 | `drft accept <app> <e1 … \| all>` | Accept edits that pass, and rewrite the version to send |
@@ -217,7 +229,7 @@ drft/
         └── resume.html  print it to PDF
 ```
 
-Your base resume is never overwritten. Lines can be hidden for one application without being deleted. The full format is in [reference/format.md](plugins/drft/skills/drft/reference/format.md).
+Your base resume is never overwritten. For each application, lines can be reworded, moved within their role, added from your facts, or hidden. The full format is in [reference/format.md](plugins/drft/skills/drft/reference/format.md).
 
 ## Privacy
 
@@ -232,6 +244,8 @@ Keep your workspace private. Never commit a real resume to a public repository.
 **Does it work in a regular ChatGPT chat?** This repository supports Codex and Claude. Other agents that read skills may work, but we only test Claude and Codex.
 
 **What about PDF and Word files?** Your agent extracts the text with a tool, transcribes it word for word into `resume.md`, and `drft init --source` checks that every number and name matches the original. Output is a clean, single-column page you print to PDF.
+
+**Does it only stop things?** No. Its job is a better resume: stronger lines, the right order, nothing in the way. The checker only stops one thing: facts you didn't give it.
 
 **Can it guarantee an interview?** No. It makes what's true about you easy to see, and blocks the common ways an AI adds what isn't.
 

@@ -94,9 +94,32 @@ export function assignIds(text) {
 
 // The resume as Markdown without ids or locks, with accepted edits applied
 // and hidden lines left out. Nothing is ever removed from the base file.
-export function render(parsed, { overrides = new Map(), hidden = new Set() } = {}) {
+// moves: [{ id, pos: 'before' | 'after', ref }] reorders a line within its role.
+// adds: [{ after, text }] inserts a new bullet after a line.
+export function arrange(parsed, { moves = [], adds = [] } = {}) {
+  let order = [...parsed.lines];
+  for (const m of moves) {
+    const from = order.findIndex((l) => l.id === m.id);
+    if (from < 0 || m.id === m.ref) continue;
+    const [line] = order.splice(from, 1);
+    const at = order.findIndex((l) => l.id === m.ref);
+    if (at < 0) { order.splice(from, 0, line); continue; }
+    order.splice(m.pos === 'after' ? at + 1 : at, 0, line);
+  }
+  const extra = new Map();
+  for (const a of adds) extra.set(a.after, [...(extra.get(a.after) ?? []), a.text]);
+  if (extra.size) {
+    order = order.flatMap((l) => {
+      const more = l.id ? extra.get(l.id) : null;
+      return more ? [l, ...more.map((text) => ({ kind: 'bullet', text, id: null, section: l.section, entry: l.entry, added: true }))] : [l];
+    });
+  }
+  return order;
+}
+
+export function render(parsed, { overrides = new Map(), hidden = new Set(), moves = [], adds = [] } = {}) {
   const out = [];
-  for (const l of parsed.lines) {
+  for (const l of arrange(parsed, { moves, adds })) {
     if (l.id && hidden.has(l.id)) continue;
     const text = (l.id && overrides.get(l.id)) || l.text;
     if (l.kind === 'blank') out.push('');

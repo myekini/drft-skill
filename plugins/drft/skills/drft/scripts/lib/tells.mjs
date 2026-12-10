@@ -26,6 +26,12 @@ export const TELLS = {
   'unfaithful-import': { n: 0, name: 'Not in your original', block: true, short: 'resume.md says something your original resume does not.' },
   'lost-on-import': { n: 0, name: 'Lost on import', block: false, short: 'Something in your original resume is missing from resume.md.' },
   'edited-outside': { n: 0, name: 'Edited outside DRFT', block: true, short: 'The version to send differs from your resume plus the accepted edits.' },
+  'bad-move': { n: 0, name: 'Bad move', block: true, short: 'A line can only move within its own role.' },
+  'unsourced-line': { n: 0, name: 'No source', block: true, short: 'A new line must be built from facts.md.' },
+  // Resume checks: advice recruiters and resume coaches give, not signs of AI.
+  'repeated-opener': { n: 0, name: 'Repeated opener', block: false, short: 'Two bullets in one role start with the same word.' },
+  'long-role': { n: 0, name: 'Too many bullets', block: false, short: 'More than five bullets in one role. Recruiters skim.' },
+  'street-address': { n: 0, name: 'Street address', block: false, short: 'A full street address. City and country are enough.' },
 };
 
 export const BUZZWORDS = [
@@ -55,14 +61,41 @@ export function checkEdit(edit, ctx) {
   const line = ctx.resume.byId.get(edit.target);
   if (!line) return [finding('unknown-line', `There is no editable line ${edit.target} in resume.md.`)];
   if (line.locked) return [finding('locked-line', `${edit.target} is locked. Unlock it in resume.md to edit it.`)];
-  if (edit.hide) return [];
+  if (edit.hide || edit.op === 'hide') return [];
+  if (edit.op === 'move') return checkMove(edit, line, ctx);
+  if (edit.op === 'add') {
+    const after = norm(edit.after);
+    if (!after) return [finding('unknown-line', 'The new line has no "after" text.')];
+    const cited = String(edit.facts ?? '').match(/f\d+/g) ?? [];
+    const known = cited.filter((id) => new RegExp(`(^|\\n)\\s*-?\\s*${id}:`).test(ctx.facts ?? ''));
+    if (!known.length) return [finding('unsourced-line', 'A new line has to come from facts.md. Ask for the fact, add it, then cite it under "facts:".')];
+    return checkText('', after, ctx);
+  }
   if (edit.before && norm(edit.before) !== norm(line.text)) {
     return [finding('stale-edit', `${edit.target} now reads "${line.text}". Write the edit again against the current line.`)];
   }
-  const before = line.text;
   const after = norm(edit.after);
   if (!after) return [finding('unknown-line', 'The edit has no "after" text. To drop a line from this version, use "hide".')];
+  return checkText(line.text, after, ctx);
+}
 
+// "to: before b2" or "to: after b3", inside the same role.
+export function parseMove(edit) {
+  const m = String(edit.to ?? '').trim().match(/^(before|after)\s+([a-z]\d+)$/i);
+  return m ? { id: edit.target, pos: m[1].toLowerCase(), ref: m[2] } : null;
+}
+
+function checkMove(edit, line, ctx) {
+  const move = parseMove(edit);
+  if (!move) return [finding('bad-move', 'Say where it goes: "to: before b2" or "to: after b3".')];
+  const ref = ctx.resume.byId.get(move.ref);
+  if (!ref) return [finding('unknown-line', `There is no editable line ${move.ref} in resume.md.`)];
+  if (ref.locked) return [finding('locked-line', `${move.ref} is locked.`)];
+  if (ref.section !== line.section || ref.entry !== line.entry) return [finding('bad-move', `${edit.target} and ${move.ref} are in different roles. A line can only move within its own role.`)];
+  return [];
+}
+
+function checkText(before, after, ctx) {
   const out = [];
   const others = ctx.resumeText;
   const facts = ctx.facts;
@@ -182,7 +215,38 @@ export function lintResume(resume, voice) {
     if (line.kind === 'bullet' && RESULT_SECTIONS.test(line.section ?? '') && !/\d/.test(t) && wc > 3) found.push(finding('no-result', 'no number or outcome'));
     if (found.length) results.push({ line, findings: found });
   }
-  return results;
+  return [...results, ...structureFindings(resume)].sort((a, b) => a.line.n - b.line.n)
+    .reduce((acc, r) => {
+      const same = acc.find((x) => x.line === r.line);
+      if (same) same.findings.push(...r.findings);
+      else acc.push(r);
+      return acc;
+    }, []);
+}
+
+const STREET = /\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){0,4}(street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|terrace|crescent|close)\b\.?/i;
+
+// Checks across a role or the header, from common recruiter and coach advice.
+function structureFindings(resume) {
+  const out = [];
+  const roles = new Map();
+  for (const line of resume.lines) {
+    if (line.kind === 'header' && STREET.test(line.text)) out.push({ line, findings: [finding('street-address', 'a full street address. City and country are enough')] });
+    if (line.kind !== 'bullet' || !line.entry || !RESULT_SECTIONS.test(line.section ?? '')) continue;
+    const key = `${line.section}\u0000${line.entry}`;
+    roles.set(key, [...(roles.get(key) ?? []), line]);
+  }
+  for (const bullets of roles.values()) {
+    const seen = new Map();
+    for (const line of bullets) {
+      const w = firstWord(line.text);
+      if (!w || w.length < 3) continue;
+      if (seen.has(w)) out.push({ line, findings: [finding('repeated-opener', `"${line.text.split(/\s+/)[0]}" also opens another bullet in this role`)] });
+      else seen.set(w, line);
+    }
+    if (bullets.length > 5) out.push({ line: bullets[5], findings: [finding('long-role', `${bullets.length} bullets in this role. Keep the strongest 3 to 5`)] });
+  }
+  return out;
 }
 
 // The import: resume.md must say what the original resume says, nothing more.

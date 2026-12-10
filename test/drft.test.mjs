@@ -230,3 +230,61 @@ test('edits that invent results or borrow lowercase tools are blocked', () => {
   assert.ok(tells('Built data pipelines for product teams, significantly faster.').includes('vague-quantifier'));
   assert.deepEqual(tells('Built data pipelines used by product teams.'), []);
 });
+
+test('v0.3: move a bullet within its role, add one from facts.md, and match can cite it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
+  const run = (...a) => execFileSync(process.execPath, [cli, '--dir', dir, ...a], { encoding: 'utf8' });
+  run('init', path.join(root, 'examples/alex-morgan.md'));
+  fs.writeFileSync(path.join(dir, 'facts.md'), '- f1: Built about 40 data pipelines, used by six product teams.\n- f2: Cut data quality incidents by about 30% in 2023.\n');
+  run('new', 'Ledgerline', 'Senior Data Engineer');
+  const [slug] = fs.readdirSync(path.join(dir, 'applications'));
+  const folder = path.join(dir, 'applications', slug);
+  fs.writeFileSync(path.join(folder, 'plan.md'), '## Requirements\n- [x] Data quality — e3\n## Keywords\nSpark\n');
+  fs.writeFileSync(path.join(folder, 'edits.md'), [
+    '## e1 · move b4 · proposed', 'to: before b2', 'why: The pipelines line matches this job best, so it goes first.', '',
+    '## e2 · move b4 · proposed', 'to: before b5', 'why: Wrong role.', '',
+    '## e3 · add after b3 · proposed', 'after: Cut data quality incidents by about 30%.', 'why: A result you told me.', 'facts: f2', '',
+    '## e4 · add after b3 · proposed', 'after: Mentored three junior engineers.', 'why: Not from facts.', '',
+    '## e5 · add after b3 · proposed', 'after: Cut costs by 50% on Kubernetes.', 'facts: f2',
+  ].join('\n'));
+
+  const check = JSON.parse(spawnSync(process.execPath, [cli, '--dir', dir, 'check', slug, '--json'], { encoding: 'utf8' }).stdout);
+  const by = Object.fromEntries(check.edits.map((e) => [e.id, e.findings.map((f) => f.tell)]));
+  assert.deepEqual(by.e1, []);
+  assert.ok(by.e2.includes('locked-line') || by.e2.includes('bad-move'));
+  assert.deepEqual(by.e3, []);
+  assert.deepEqual(by.e4, ['unsourced-line']);
+  assert.ok(by.e5.includes('phantom-metric') && by.e5.includes('borrowed-claim'));
+
+  run('accept', slug, 'all');
+  const built = fs.readFileSync(path.join(folder, 'resume.md'), 'utf8');
+  const at = (s) => built.indexOf(s);
+  assert.ok(at('Built data pipelines for product teams.') < at('Built batch ETL'), 'moved line comes first');
+  assert.ok(at('Cut data quality incidents by about 30%.') > at('Worked with stakeholders'), 'added line follows its anchor');
+  assert.ok(at('Cut data quality incidents') < at('### Data Engineer'), 'added line stays in its role');
+  assert.doesNotMatch(built, /Mentored|50%/);
+  assert.match(fs.readFileSync(path.join(dir, 'resume.md'), 'utf8'), /Built batch ETL[^\n]*\n[^\n]*\n- Built data pipelines/, 'base resume order is untouched');
+
+  const match = JSON.parse(run('match', slug, '--json'));
+  assert.equal(match.coverage, 100);
+  assert.deepEqual(match.problems, []);
+  // Hand edits still can't sneak in next to an added line.
+  const clean = spawnSync(process.execPath, [cli, '--dir', dir, 'check', slug], { encoding: 'utf8' });
+  assert.doesNotMatch(clean.stdout, /Edited outside DRFT/);
+});
+
+test('v0.3: lint adds the resume checks recruiters ask for', () => {
+  const text = [
+    '# Sam Lee', '12 Baker Street, London · sam@example.com', '',
+    '## Experience', '### Analyst | Acme | 2020 – 2024',
+    '- Built a weekly sales report used by 40 managers.', '- Built the churn model that cut churn by 8%.',
+    '- Cut reporting time from 2 days to 3 hours.', '- Ran 12 pricing tests.', '- Trained 5 new analysts.', '- Wrote 30 dashboards.',
+  ].join('\n');
+  const resume = parseResume(text);
+  const found = lintResume(resume, measureVoice(resume)).flatMap((r) => r.findings.map((f) => f.tell));
+  assert.ok(found.includes('street-address'));
+  assert.equal(found.filter((t) => t === 'repeated-opener').length, 1);
+  assert.ok(found.includes('long-role'));
+  const city = parseResume('# Sam\nLondon, UK · sam@example.com\n\n## Experience\n### A | B | 2020\n- Ran 12 tests.\n');
+  assert.ok(!lintResume(city, measureVoice(city)).some((r) => r.findings.some((f) => f.tell === 'street-address')));
+});

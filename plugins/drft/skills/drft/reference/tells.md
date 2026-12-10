@@ -78,3 +78,15 @@ These describe a duty, not a result. Lead with what changed.
 - **Lost on import** (warns). The original has a number or name `resume.md` doesn't.
 - **Edited outside DRFT** (blocks). An application's `resume.md` isn't the base resume plus the accepted edits. Put the change in `edits.md` and accept it.
 - **Moved fact** (warns). A number or name taken from a different line. Make sure it belongs to this role and not another one.
+- **Bad move** (blocks). A `move` points somewhere outside the line's own role, or doesn't say where. Lines only move within their role.
+- **No source** (blocks). An `add` doesn't cite a fact in `facts.md`. New lines come only from facts the person gave you.
+
+## Resume checks (from recruiter and coach advice)
+
+These aren't signs of AI. They're the things a good resume reviewer would point out. They warn and never block.
+
+- **No result.** A bullet with no number or outcome. Ask what changed.
+- **Wall of text.** Over 35 words. Recruiters skim; split the idea or cut it.
+- **Repeated opener.** Two bullets in the same role start with the same word. Vary the verb, using words the person would use.
+- **Too many bullets.** More than five in one role. Keep the strongest 3 to 5 for this job and hide the rest.
+- **Street address.** A full street address in the contact block. City and country are enough.

@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assignIds, editableLines, parseResume, render, toHtml } from './lib/resume.mjs';
-import { TELLS, checkEdit, checkImport, checkStuffing, lintResume } from './lib/tells.mjs';
+import { TELLS, checkEdit, checkImport, checkStuffing, lintResume, parseMove } from './lib/tells.mjs';
 import { TOOLS, hasTerm, terms, wordList } from './lib/text.mjs';
 import { measureVoice, voiceMarkdown } from './lib/voice.mjs';
 import {
@@ -13,7 +13,7 @@ import {
   setEditStatus, slugify, today, withFrontMatter, write,
 } from './lib/workspace.mjs';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const tty = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
 const bold = paint(1);
@@ -236,12 +236,18 @@ function evaluate(app) {
 function expected(ctx, results) {
   const overrides = new Map();
   const hidden = new Set();
+  const moves = [];
+  const adds = [];
   for (const { edit } of results) {
     if (edit.status !== 'accepted') continue;
-    if (edit.hide) hidden.add(edit.target);
-    else overrides.set(edit.target, edit.after.replace(/\s+/g, ' ').trim());
+    const text = edit.after.replace(/\s+/g, ' ').trim();
+    if (edit.op === 'hide' || edit.hide) hidden.add(edit.target);
+    else if (edit.op === 'move') { const m = parseMove(edit); if (m) moves.push(m); }
+    else if (edit.op === 'add') adds.push({ after: edit.target, text });
+    else overrides.set(edit.target, text);
   }
-  return { md: render(ctx.resume, { overrides, hidden }), overrides, hidden };
+  const layout = { overrides, hidden, moves, adds };
+  return { md: render(ctx.resume, layout), ...layout };
 }
 
 // The version to send must be exactly the base resume plus the accepted edits.
@@ -270,8 +276,10 @@ function cmdCheck() {
     for (const { edit, findings } of results) {
       const state = edit.status === 'rejected' ? dim('rejected') : findings.some((f) => f.block) ? red('blocked') : findings.length ? yellow('review') : green('clean');
       say('');
-      say(`  ${bold(edit.id)} ${edit.hide ? 'hide ' : ''}${edit.target} · ${edit.status} · ${state}`);
-      if (!edit.hide && edit.status !== 'rejected') {
+      const label = edit.op === 'move' ? `move ${edit.target} ${edit.to}` : edit.op === 'add' ? `add after ${edit.target}` : `${edit.hide ? 'hide ' : ''}${edit.target}`;
+      say(`  ${bold(edit.id)} ${label} · ${edit.status} · ${state}`);
+      if (edit.op === 'add' && edit.status !== 'rejected') say(`    + ${edit.after}`);
+      else if (edit.op === 'edit' && !edit.hide && edit.status !== 'rejected') {
         say(dim(`    − ${edit.before}`));
         say(`    + ${edit.after}`);
       }
@@ -320,14 +328,15 @@ function buildApp(app) {
   const accepted = results.filter((r) => r.edit.status === 'accepted');
   const bad = accepted.filter((r) => r.findings.some((f) => f.block));
   if (bad.length) fail(`Accepted edits ${bad.map((r) => r.edit.id).join(', ')} now fail the checks. Run \`drft check ${app.slug}\`.`, 1);
-  const { md, overrides, hidden } = expected(ctx, results);
+  const { md, overrides, hidden, moves, adds } = expected(ctx, results);
   write(path.join(app.folder, 'resume.md'), md);
   write(path.join(app.folder, 'resume.html'), toHtml(md));
-  return { app: app.slug, edited: overrides.size, hidden: hidden.size, warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
+  return { app: app.slug, edited: overrides.size, hidden: hidden.size, moved: moves.length, added: adds.length, warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
 }
 
 function printBuilt(app, b) {
-  say(`  ${dim('Wrote')} ${path.relative(process.cwd(), path.join(app.folder, 'resume.html'))} ${dim(`· ${b.edited} edited, ${b.hidden} hidden for this version. Your base resume is untouched.`)}`);
+  const parts = [`${b.edited} edited`, b.moved ? `${b.moved} moved` : '', b.added ? `${b.added} added` : '', `${b.hidden} hidden`].filter(Boolean).join(', ');
+  say(`  ${dim('Wrote')} ${path.relative(process.cwd(), path.join(app.folder, 'resume.html'))} ${dim(`· ${parts} for this version. Your base resume is untouched.`)}`);
   for (const f of b.warnings) printFinding(f, '  ');
 }
 
@@ -355,20 +364,20 @@ function cmdMatch() {
   const { ctx, results } = evaluate(app);
   const { requirements, keywords } = ctx.plan;
   if (!requirements.length) fail(`No requirements in ${app.slug}/plan.md yet. Map the job description first.`);
-  const hidden = new Set(results.filter((r) => r.edit.status === 'accepted' && r.edit.hide).map((r) => r.edit.target));
-  const overrides = new Map(results.filter((r) => r.edit.status === 'accepted' && !r.edit.hide).map((r) => [r.edit.target, r.edit.after]));
-  const built = render(ctx.resume, { overrides, hidden });
+  const { md: built, hidden, overrides } = expected(ctx, results);
+  const added = new Map(results.filter((r) => r.edit.status === 'accepted' && r.edit.op === 'add').map((r) => [r.edit.id, r.edit.after]));
 
   const problems = [];
   let score = 0;
   for (const r of requirements) {
-    const missing = r.ids.filter((id) => !ctx.resume.byId.has(id));
+    // A requirement can cite a resume line (b4) or an accepted new line (e5).
+    const missing = r.ids.filter((id) => !ctx.resume.byId.has(id) && !added.has(id));
     const gone = r.ids.filter((id) => hidden.has(id));
     if (missing.length) problems.push(`"${r.label}" cites ${missing.join(', ')}, which don't exist.`);
     if (gone.length) problems.push(`"${r.label}" cites ${gone.join(', ')}, hidden in this version.`);
     const valid = r.ids.length > 0 && !missing.length && gone.length < r.ids.length;
     // A citation has to say something about the requirement, not just exist.
-    const evidence = r.ids.filter((id) => !hidden.has(id)).map((id) => overrides.get(id) ?? ctx.resume.byId.get(id)?.text ?? '').join(' ') + ' ' + ctx.facts;
+    const evidence = r.ids.filter((id) => !hidden.has(id)).map((id) => added.get(id) ?? overrides.get(id) ?? ctx.resume.byId.get(id)?.text ?? '').join(' ') + ' ' + ctx.facts;
     const proven = !valid || shares(r.label, evidence);
     if (valid && !proven) problems.push(`"${r.label}" cites ${r.ids.join(', ')}, but they don't mention it. Counted as half until they do.`);
     if (r.mark === 'x' && valid) score += proven ? 1 : 0.5;
@@ -449,7 +458,7 @@ function help() {
   say(`${bold('drft')} ${VERSION} · AI edits. You decide.
 
   ${bold('drft init')} <resume.md> [--source original.txt]   set up, measure your style, check the import
-  ${bold('drft lint')} [file]                 find resume slop in any resume. --tells lists all 12
+  ${bold('drft lint')} [file]                 find resume slop and common resume problems. --tells lists the 12 tells
   ${bold('drft new')} "Company" "Role"        start an application
   ${bold('drft check')} <app>                 check proposed edits for invented facts
   ${bold('drft accept')} <app> <e1…|all>      accept edits that pass, and rebuild the version to send

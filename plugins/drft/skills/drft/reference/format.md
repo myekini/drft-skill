@@ -82,7 +82,7 @@ Statuses: `drafting`, `applied`, `interview`, `offer`, `rejected`, `withdrawn`.
 Spark, Kafka, Airflow, data quality
 ```
 
-`[x]` means met and visible. `[~]` means met but buried or weak. `[ ]` is a real gap. Every `[x]` and `[~]` must cite line ids. `drft match` checks that the ids exist and aren't hidden.
+`[x]` means met and visible. `[~]` means met but buried or weak. `[ ]` is a real gap. Every `[x]` and `[~]` must cite line ids, or the id of an accepted `add` edit (`e3`). `drft match` checks that the ids exist and aren't hidden.
 
 ## edits.md
 
@@ -93,12 +93,30 @@ after: Built 40 data pipelines used by six product teams.
 why: Uses the numbers you gave me. The role asks for pipelines at scale.
 facts: f1
 
-## e2 · hide b1 · proposed
+## e2 · move b4 · proposed
+to: before b2
+why: The pipelines line matches this job best, so it goes first.
+
+## e3 · add after b3 · proposed
+after: Cut data quality incidents by about 30%.
+why: A result you told me, and the job asks about data quality.
+facts: f2
+
+## e4 · hide b1 · proposed
 why: The summary repeats your experience. Hidden for this application only.
 ```
 
+Four kinds of change, all for this application only:
+
+| Heading | Does | Needs |
+|---|---|---|
+| `## e1 · b4` | Rewords b4 | `before`, `after` |
+| `## e2 · move b4` | Moves b4 within its role | `to: before b2` or `to: after b3`, a line in the same role |
+| `## e3 · add after b3` | Adds a new line after b3, in the same role | `after`, and `facts` citing at least one fact in facts.md |
+| `## e4 · hide b1` | Leaves b1 out | nothing else |
+
 - `before` must be the exact current text of the line. If the line changed, `drft check` blocks the edit as stale.
-- `after` is the full new text of the line.
+- `after` is the full new text of the line. A new line goes through the same checks as a reworded one: every number, tool and claim of scope must be in facts.md.
 - `why` is one plain sentence the person will read.
 - `facts` lists the fact ids the edit relies on, if any.
 - Statuses change only through `drft accept` and `drft reject`.

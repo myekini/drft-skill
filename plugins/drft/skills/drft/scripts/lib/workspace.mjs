@@ -58,7 +58,10 @@ export function withFrontMatter(data, body) {
 //   why: The role asks for pipelines at scale. Uses your numbers.
 //   facts: f1
 // "## e2 · hide b7 · proposed" leaves b7 out of this version only.
-const EDIT_HEAD = /^##\s+(e\d+)\s*[·|•-]\s*(?:(hide)\s+)?([a-z]\d+)\s*[·|•-]\s*(proposed|accepted|rejected)\s*$/i;
+// "## e1 · b4 · proposed", or with an operation: "hide b1", "move b5", "add after b4".
+const EDIT_HEAD = /^##\s+(e\d+)\s*[·|•-]\s*(?:(hide|move|add after|add)\s+)?([a-z]\d+)\s*[·|•-]\s*(proposed|accepted|rejected)\s*$/i;
+const opOf = (word) => (word ? word.toLowerCase().split(/\s+/)[0] : 'edit');
+const opWord = { edit: '', hide: 'hide ', move: 'move ', add: 'add after ' };
 
 export function parseEdits(text) {
   const edits = [];
@@ -67,7 +70,8 @@ export function parseEdits(text) {
   for (const raw of String(text).replace(/\r\n/g, '\n').split('\n')) {
     const h = raw.match(EDIT_HEAD);
     if (h) {
-      cur = { id: h[1], hide: Boolean(h[2]), target: h[3], status: h[4].toLowerCase(), before: '', after: '', why: '', facts: '' };
+      const op = opOf(h[2]);
+      cur = { id: h[1], op, hide: op === 'hide', target: h[3], status: h[4].toLowerCase(), before: '', after: '', to: '', why: '', facts: '' };
       edits.push(cur);
       last = null;
       continue;
@@ -77,7 +81,7 @@ export function parseEdits(text) {
       continue;
     }
     if (!cur) continue;
-    const f = raw.match(/^(before|after|why|facts):\s*(.*)$/i);
+    const f = raw.match(/^(before|after|to|why|facts):\s*(.*)$/i);
     if (f) {
       last = f[1].toLowerCase();
       cur[last] = f[2].trim();
@@ -92,7 +96,7 @@ export function setEditStatus(text, ids, status) {
     .map((line) => {
       const h = line.match(EDIT_HEAD);
       if (!h || !ids.includes(h[1])) return line;
-      return `## ${h[1]} · ${h[2] ? 'hide ' : ''}${h[3]} · ${status}`;
+      return `## ${h[1]} · ${opWord[opOf(h[2])]}${h[3]} · ${status}`;
     })
     .join('\n');
 }

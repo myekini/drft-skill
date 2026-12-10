@@ -1,6 +1,6 @@
 # Tailoring playbook
 
-Goal: make every requirement the person genuinely meets **easy to see**, in their own words. Not a higher keyword score: a resume they can defend line by line in the interview.
+Goal: a clearly better resume for this job, in the person's own voice. Every requirement they genuinely meet is easy to see, and they can explain every line in the interview. Not a higher keyword score.
 
 ## 1. Set up the application
 
@@ -50,14 +50,21 @@ Add each answer to `facts.md` in their words. If they don't know a number, don't
 
 ## 4. Write the edits
 
-For each target line, write one block in `edits.md` (format in [format.md](format.md#editsmd)). Six edits at most unless they ask for more. A few strong edits beat many weak ones.
+Write one block per change in `edits.md` (format in [format.md](format.md#editsmd)). Eight at most unless they ask for more. A few strong changes beat many small ones.
+
+A recruiter's first look lasts seconds. Work in this order:
+
+1. **Most relevant first.** In each role, `move` the line that best matches the job to the top.
+2. **Make each line earn its place.** Reword weak lines: what they did, how, and what changed. Lead with the result when there is one. Cut filler ("responsible for", "various", "in order to").
+3. **Show what's missing, if it's true.** If they told you something the job asks for and no line shows it, `add` a line built from that fact.
+4. **Trim.** Keep the strongest 3 to 5 lines per role for this job. `hide` the rest. They stay in the base resume.
 
 How a good edit works:
 
-- **Start from their sentence.** Keep the verb, structure and length. Change the fewest words that fix it.
+- **Start from their sentence and make it stronger.** Keep their tense, person and spelling, and the kind of verbs they use. Stay near their usual length.
 - **Add their facts, not your adjectives.** A number they gave you beats any adjective.
 - **Use the job's words only where they're true.** If the job says "stakeholders" and they wrote "partners", either is fine. Use the job's word if it reads naturally. Never use a keyword more than twice in the whole resume.
-- **Hide, don't delete.** If a line is irrelevant to this job and space is tight, propose `hide`. It stays in the base resume.
+- **Vary the opening verbs** within a role, using verbs they'd use.
 
 | | Line |
 |---|---|
