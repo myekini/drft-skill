@@ -45,6 +45,15 @@ export const BUZZWORDS = [
   'paradigm', 'empowered', 'cross-functional stakeholders', 'delve', 'tapestry', 'meticulous', 'meticulously',
 ];
 
+// Professional terms that contain a buzzword but aren't slop.
+const TERMS_OF_ART = ['holistic care', 'holistic nursing', 'holistic assessment', 'dynamic pricing', 'dynamic programming',
+  'dynamic range', 'dynamic routing', 'dynamic content', 'dynamic analysis', 'robust optimization', 'robust statistics',
+  'robust regression', 'robust control', 'innovative medicines'];
+const withoutTerms = (text) => TERMS_OF_ART.reduce((t, term) => t.replace(new RegExp(term, 'gi'), ' '), String(text));
+const isBuzz = (text, b) => hasPhrase(withoutTerms(text), b);
+// Results that need no number: an award, a promotion, zero problems.
+const ACHIEVED = /\b(won|awarded|promoted|ranked|selected|shortlisted|certified|published|patented|zero|no (material )?(findings|incidents|errors|defects|complaints|downtime))\b/i;
+
 const VAGUE = ['various', 'numerous', 'multiple', 'several', 'a variety of', 'a range of', 'countless', 'many',
   'significantly', 'dramatically', 'substantially', 'greatly', 'massively', 'drastically', 'considerably', 'vastly', 'tremendously'];
 
@@ -156,7 +165,7 @@ function checkText(before, after, ctx) {
 
   // 5. Buzzword soup
   for (const b of BUZZWORDS) {
-    if (hasPhrase(after, b) && !hasPhrase(before, b) && !v.ownBuzzwords.includes(b)) out.push(finding('buzzword-soup', `"${b}" is chatbot vocabulary. You don't use it.`));
+    if (isBuzz(after, b) && !isBuzz(before, b) && !v.ownBuzzwords.includes(b)) out.push(finding('buzzword-soup', `"${b}" is chatbot vocabulary. You don't use it.`));
   }
 
   // 6. Voice drift
@@ -204,7 +213,7 @@ export function lintResume(resume, voice) {
     if (line.kind !== 'bullet' && line.kind !== 'para') continue;
     const t = line.text;
     const found = [];
-    for (const b of BUZZWORDS) if (hasPhrase(t, b)) found.push(finding('buzzword-soup', `"${b}"`));
+    for (const b of BUZZWORDS) if (isBuzz(t, b)) found.push(finding('buzzword-soup', `"${b}"`));
     const weak = [...WEAK_OPENERS].sort((a, b) => b.length - a.length).find((w) => t.toLowerCase().startsWith(w));
     if (weak) found.push(finding('weak-opener', `opens with "${weak}"`));
     for (const q of VAGUE) if (hasPhrase(t, q)) found.push(finding('vague-quantifier', `"${q}"`));
@@ -212,7 +221,7 @@ export function lintResume(resume, voice) {
     if (t.includes('—')) found.push(finding('em-dash', 'em dash'));
     const wc = wordCount(t);
     if (wc > 35) found.push(finding('wall-of-text', `${wc} words`));
-    if (line.kind === 'bullet' && RESULT_SECTIONS.test(line.section ?? '') && !/\d/.test(t) && wc > 3) found.push(finding('no-result', 'no number or outcome'));
+    if (line.kind === 'bullet' && RESULT_SECTIONS.test(line.section ?? '') && !/\d/.test(t) && !outcomeWords(t).size && !ACHIEVED.test(t) && wc > 3) found.push(finding('no-result', 'no number or outcome'));
     if (found.length) results.push({ line, findings: found });
   }
   return [...results, ...structureFindings(resume)].sort((a, b) => a.line.n - b.line.n)

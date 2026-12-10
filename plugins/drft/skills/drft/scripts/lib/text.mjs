@@ -100,7 +100,8 @@ const IRREGULAR_PAST = new Set([
 
 export const isPast = (w) => /ed$/.test(w) || IRREGULAR_PAST.has(w);
 
-export const FIRST_PERSON = /(^|[^A-Za-z])(I|[Mm]y|[Mm]e|[Mm]yself|[Mm]ine)(?=$|[^A-Za-z])/;
+// "I/O" and "CI/CD" are not first person.
+export const FIRST_PERSON = /(^|[^A-Za-z/])(I|[Mm]y|[Mm]e|[Mm]yself|[Mm]ine)(?=$|[^A-Za-z/])/;
 
 // Tools and platforms people often write in lowercase or at the start of a
 // sentence, where capitalisation can't tell a name from an ordinary word.

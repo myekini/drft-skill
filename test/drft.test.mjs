@@ -288,3 +288,20 @@ test('v0.3: lint adds the resume checks recruiters ask for', () => {
   const city = parseResume('# Sam\nLondon, UK · sam@example.com\n\n## Experience\n### A | B | 2020\n- Ran 12 tests.\n');
   assert.ok(!lintResume(city, measureVoice(city)).some((r) => r.findings.some((f) => f.tell === 'street-address')));
 });
+
+test('no false positives on terms of art, I/O, or results without a number', () => {
+  const md = [
+    '# A', 'Leeds, UK', '', '## Experience', '### Nurse | NHS | 2020 – 2024',
+    '- Deliver holistic care on a cardiac step-down unit.', '- Built a dynamic pricing calculator.',
+    '- Improved I/O throughput with batched writes.', '- Managed the external audit with no material findings.',
+    '- Won best use of data at HackManchester.',
+  ].join('\n');
+  const resume = parseResume(md);
+  const found = lintResume(resume, measureVoice(resume)).flatMap((r) => r.findings.map((f) => `${r.line.text.slice(0, 12)}:${f.tell}`));
+  assert.ok(!found.some((f) => /buzzword-soup|i-slip/.test(f)), found.join(', '));
+  assert.ok(!found.some((f) => /^(Managed the|Won best use):no-result/.test(f)), found.join(', '));
+  // Still catches the real thing.
+  const slop = parseResume('## Experience\n### A | B | 2020\n- Leveraged dynamic synergies; I drove holistic impact.\n');
+  const tells = lintResume(slop, measureVoice(slop)).flatMap((r) => r.findings.map((f) => f.tell));
+  assert.ok(tells.includes('buzzword-soup') && tells.includes('i-slip'));
+});
