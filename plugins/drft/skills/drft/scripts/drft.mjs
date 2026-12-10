@@ -5,14 +5,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assignIds, editableLines, parseResume, render, toHtml } from './lib/resume.mjs';
-import { TELLS, checkEdit, checkStuffing, lintResume } from './lib/tells.mjs';
+import { TELLS, checkEdit, checkImport, checkStuffing, lintResume } from './lib/tells.mjs';
+import { TOOLS, hasTerm, terms, wordList } from './lib/text.mjs';
 import { measureVoice, voiceMarkdown } from './lib/voice.mjs';
 import {
   STATUSES, frontMatter, listApplications, parseEdits, parsePlan, read, resolveApplication,
   setEditStatus, slugify, today, withFrontMatter, write,
 } from './lib/workspace.mjs';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const tty = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
 const bold = paint(1);
@@ -37,6 +38,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--dir') flags.dir = argv[++i];
   else if (a.startsWith('--dir=')) flags.dir = a.slice(6);
   else if (a === '--url') flags.url = argv[++i];
+  else if (a === '--source') flags.source = argv[++i];
+  else if (a === '--tells') flags.tells = true;
   else if (a === '-h' || a === '--help') flags.help = true;
   else if (a === '-v' || a === '--version') flags.version = true;
   else args.push(a);
@@ -55,6 +58,7 @@ const P = {
   voice: path.join(dir, 'voice.md'),
   facts: path.join(dir, 'facts.md'),
   tracker: path.join(dir, 'applications.md'),
+  source: path.join(dir, 'source.txt'),
 };
 
 function loadResume() {
@@ -89,13 +93,40 @@ function printFinding(f, indent = '    ') {
 
 // ---------- commands ----------
 
+// The import check: resume.md against the raw text of the original resume.
+function importFindings(text) {
+  const source = read(P.source);
+  if (!source) return [];
+  const body = text.replace(/\s*\{(#[a-z]\d+|lock)\}/g, '');
+  return checkImport(body, source, read(P.facts));
+}
+
+function printImport(findings) {
+  const blocking = findings.filter((f) => f.block);
+  if (!findings.length) return say(`  ${green('✓')} Matches your original: every number and name in resume.md is in it.`);
+  say(blocking.length ? red(`  resume.md doesn't match your original (${blocking.length} problem${blocking.length === 1 ? '' : 's'}):`) : yellow('  resume.md may have lost something from your original:'));
+  for (const f of findings) printFinding(f);
+}
+
 function cmdInit() {
   const src = rest[0];
-  if (!src) fail('Usage: drft init <resume.md>  (convert PDF or Word to Markdown first; see reference/format.md)');
+  if (!src) {
+    // Re-measure: after you edit resume.md or facts.md yourself.
+    const { text, voice } = loadResume();
+    write(P.voice, voiceMarkdown(voice));
+    const found = importFindings(text);
+    if (flags.json) return say(JSON.stringify({ dir, voice, import: found }, null, 2));
+    say(`${green('✓')} Voice re-measured: about ${voice.medianWords} words a bullet.`);
+    if (read(P.source)) printImport(found);
+    process.exit(found.some((f) => f.block) ? 1 : 0);
+  }
   const from = path.resolve(src);
   if (!fs.existsSync(from)) fail(`Can't find ${src}.`);
+  const original = flags.source ? path.resolve(flags.source) : from;
+  if (!fs.existsSync(original)) fail(`Can't find ${flags.source}.`);
   const { text, added } = assignIds(read(from));
   write(P.resume, text);
+  write(P.source, read(original));
   if (!fs.existsSync(P.facts)) {
     write(P.facts, `# Facts
 
@@ -110,22 +141,18 @@ Edits may only use what is in resume.md or here. Add one line per fact, with whe
   const voice = measureVoice(resume);
   write(P.voice, voiceMarkdown(voice));
   writeTracker();
-  if (flags.json) return say(JSON.stringify({ dir, lines: editableLines(resume).length, added, voice }, null, 2));
+  const found = importFindings(text);
+  if (flags.json) return say(JSON.stringify({ dir, lines: editableLines(resume).length, added, voice, import: found }, null, 2));
   say(`${green('✓')} ${bold('Resume ready')} at ${path.relative(process.cwd(), P.resume) || P.resume}`);
   say(`  ${editableLines(resume).length} editable lines, ${added} new ids. Headings and your contact block can't be edited by the AI.`);
-  say(`  Voice measured: about ${voice.medianWords} words a bullet, opens with ${voice.openers.slice(0, 3).join(', ') || 'n/a'}.`);
+  say(`  Style measured: about ${voice.medianWords} words a bullet, opens with ${voice.openers.slice(0, 3).join(', ') || 'n/a'}.`);
+  if (flags.source) printImport(found);
   say(dim('  Next: drft lint   (see what a recruiter sees)   ·   drft new "Company" "Role"'));
-}
-
-function cmdVoice() {
-  const { resume, voice } = loadResume();
-  write(P.voice, voiceMarkdown(voice));
-  if (flags.json) return say(JSON.stringify(voice, null, 2));
-  say(voiceMarkdown(voice));
-  void resume;
+  process.exit(found.some((f) => f.block) ? 1 : 0);
 }
 
 function cmdLint() {
+  if (flags.tells) return cmdTells();
   const file = rest[0] ? path.resolve(rest[0]) : P.resume;
   const text = read(file);
   if (!text) fail(`Nothing to lint at ${file}.`);
@@ -202,18 +229,43 @@ function evaluate(app) {
   const editsPath = path.join(app.folder, 'edits.md');
   const edits = parseEdits(read(editsPath));
   const results = edits.map((e) => ({ edit: e, findings: e.status === 'rejected' ? [] : checkEdit(e, ctx) }));
-  return { ctx, edits, results, editsPath };
+  const imported = importFindings(read(P.resume));
+  return { ctx, edits, results, editsPath, imported, outside: outsideFindings(app, ctx, results) };
+}
+
+function expected(ctx, results) {
+  const overrides = new Map();
+  const hidden = new Set();
+  for (const { edit } of results) {
+    if (edit.status !== 'accepted') continue;
+    if (edit.hide) hidden.add(edit.target);
+    else overrides.set(edit.target, edit.after.replace(/\s+/g, ' ').trim());
+  }
+  return { md: render(ctx.resume, { overrides, hidden }), overrides, hidden };
+}
+
+// The version to send must be exactly the base resume plus the accepted edits.
+function outsideFindings(app, ctx, results) {
+  const sent = read(path.join(app.folder, 'resume.md'));
+  if (!sent) return [];
+  const clean = (t) => t.replace(/\r\n/g, '\n').split('\n').map((l) => l.trimEnd()).filter(Boolean);
+  const want = new Set(clean(expected(ctx, results).md));
+  const extra = clean(sent).filter((l) => !want.has(l));
+  return extra.slice(0, 5).map((l) => ({ tell: 'edited-outside', block: true, message: `"${l.length > 80 ? l.slice(0, 79) + '…' : l}" isn't your resume plus the accepted edits. Put the change in edits.md, then accept it.` }));
 }
 
 function cmdCheck() {
   const app = appOrFail();
-  const { results } = evaluate(app);
+  const { results, imported, outside } = evaluate(app);
   const live = results.filter((r) => r.edit.status !== 'rejected');
   const blocked = live.filter((r) => r.findings.some((f) => f.block));
+  const baseBlocked = [...imported, ...outside].filter((f) => f.block);
   if (flags.json) {
-    say(JSON.stringify({ app: app.slug, edits: results.map((r) => ({ ...r.edit, findings: r.findings })) }, null, 2));
+    say(JSON.stringify({ app: app.slug, import: imported, outside, edits: results.map((r) => ({ ...r.edit, findings: r.findings })) }, null, 2));
   } else {
     say(bold(`DRFT check · ${app.company ?? app.slug} · ${app.role ?? ''}`) + dim('  · no AI used'));
+    if (imported.length) { say(''); printImport(imported); }
+    if (outside.length) { say(''); say(red('  This version was changed outside DRFT:')); outside.forEach((f) => printFinding(f)); }
     if (!results.length) say(dim('  No edits yet.'));
     for (const { edit, findings } of results) {
       const state = edit.status === 'rejected' ? dim('rejected') : findings.some((f) => f.block) ? red('blocked') : findings.length ? yellow('review') : green('clean');
@@ -226,15 +278,22 @@ function cmdCheck() {
       for (const f of findings) printFinding(f);
     }
     say('');
-    say(blocked.length ? red(`${blocked.length} edit${blocked.length === 1 ? '' : 's'} blocked. They can't be accepted until fixed.`) : green('✓ Nothing invented. Every number and name traces to resume.md or facts.md.'));
+    if (blocked.length) say(red(`${blocked.length} edit${blocked.length === 1 ? '' : 's'} blocked. They can't be accepted until fixed.`));
+    else if (baseBlocked.length) say(red('Fix resume.md or this version first. Nothing can be accepted until it matches.'));
+    else say(green(`✓ Nothing invented. Every number and name traces to ${read(P.source) ? 'your original resume' : 'resume.md'} or facts.md.`));
   }
-  process.exit(blocked.length ? 1 : 0);
+  process.exit(blocked.length || baseBlocked.length ? 1 : 0);
 }
 
 function cmdDecide(status) {
   const app = appOrFail();
-  const { results, editsPath } = evaluate(app);
+  const { results, editsPath, imported } = evaluate(app);
   const wanted = rest.slice(1);
+  if (status === 'accepted' && imported.some((f) => f.block)) {
+    say(red('✕ resume.md no longer matches your original, so nothing can be accepted:'));
+    imported.filter((f) => f.block).forEach((f) => printFinding(f));
+    process.exit(1);
+  }
   if (!wanted.length) fail(`Usage: drft ${status === 'accepted' ? 'accept' : 'reject'} <application> <e1 e2 …|all>`);
   const ids = wanted.includes('all') ? results.filter((r) => r.edit.status === 'proposed').map((r) => r.edit.id) : wanted;
   const done = [];
@@ -249,34 +308,46 @@ function cmdDecide(status) {
     done.push(id);
   }
   if (done.length) write(editsPath, setEditStatus(read(editsPath), done, status));
-  if (flags.json) return say(JSON.stringify({ [status]: done }, null, 2));
+  // Every decision rewrites the version to send, so it always matches edits.md.
+  const built = buildApp(app);
+  if (flags.json) return say(JSON.stringify({ [status]: done, ...built }, null, 2));
   if (done.length) say(`${green('✓')} ${status} ${done.join(', ')}`);
+  printBuilt(app, built);
 }
 
-function cmdBuild() {
-  const app = appOrFail();
+function buildApp(app) {
   const { ctx, results } = evaluate(app);
   const accepted = results.filter((r) => r.edit.status === 'accepted');
   const bad = accepted.filter((r) => r.findings.some((f) => f.block));
   if (bad.length) fail(`Accepted edits ${bad.map((r) => r.edit.id).join(', ')} now fail the checks. Run \`drft check ${app.slug}\`.`, 1);
-
-  const overrides = new Map();
-  const hidden = new Set();
-  for (const { edit } of accepted) {
-    if (edit.hide) hidden.add(edit.target);
-    else overrides.set(edit.target, edit.after.replace(/\s+/g, ' ').trim());
-  }
-  const md = render(ctx.resume, { overrides, hidden });
-  const base = render(ctx.resume);
+  const { md, overrides, hidden } = expected(ctx, results);
   write(path.join(app.folder, 'resume.md'), md);
   write(path.join(app.folder, 'resume.html'), toHtml(md));
-  const stuffing = checkStuffing(md, base, ctx.keywords);
+  return { app: app.slug, edited: overrides.size, hidden: hidden.size, warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
+}
 
-  if (flags.json) return say(JSON.stringify({ app: app.slug, edited: overrides.size, hidden: hidden.size, warnings: stuffing }, null, 2));
-  say(`${green('✓')} ${bold('Built')} ${path.relative(process.cwd(), path.join(app.folder, 'resume.html'))}`);
-  say(`  ${overrides.size} line${overrides.size === 1 ? '' : 's'} edited, ${hidden.size} hidden for this version only. Your base resume is untouched.`);
-  for (const f of stuffing) printFinding(f, '  ');
-  say(dim('  Open resume.html and print to PDF. Then: drft status ' + app.slug + ' applied'));
+function printBuilt(app, b) {
+  say(`  ${dim('Wrote')} ${path.relative(process.cwd(), path.join(app.folder, 'resume.html'))} ${dim(`· ${b.edited} edited, ${b.hidden} hidden for this version. Your base resume is untouched.`)}`);
+  for (const f of b.warnings) printFinding(f, '  ');
+}
+
+function cmdBuild() {
+  const app = appOrFail();
+  const b = buildApp(app);
+  if (flags.json) return say(JSON.stringify(b, null, 2));
+  printBuilt(app, b);
+}
+
+const GENERIC = new Set(['experience', 'years', 'year', 'strong', 'ability', 'skills', 'skill', 'knowledge', 'working', 'work', 'with', 'using', 'excellent', 'proven', 'track', 'record', 'understanding', 'familiarity', 'familiar', 'plus', 'preferred', 'required', 'degree', 'equivalent', 'field', 'related', 'including', 'least', 'more', 'other', 'such', 'that', 'this', 'their', 'have', 'from', 'into', 'across', 'within', 'environment']);
+const stem = (w) => (w.length >= 5 ? w.slice(0, 5) : w);
+function shares(label, evidence) {
+  // A requirement that names a tool or skill needs a citation that names it too.
+  const named = [...terms(label).values(), ...TOOLS.filter((t) => hasTerm(label, t))];
+  if (named.length) return named.every((t) => hasTerm(evidence, t));
+  const want = wordList(label).filter((w) => w.length >= 4 && !GENERIC.has(w));
+  if (!want.length) return true;
+  const have = new Set(wordList(evidence).map(stem));
+  return want.some((w) => have.has(stem(w)) || hasTerm(evidence, w));
 }
 
 function cmdMatch() {
@@ -296,7 +367,11 @@ function cmdMatch() {
     if (missing.length) problems.push(`"${r.label}" cites ${missing.join(', ')}, which don't exist.`);
     if (gone.length) problems.push(`"${r.label}" cites ${gone.join(', ')}, hidden in this version.`);
     const valid = r.ids.length > 0 && !missing.length && gone.length < r.ids.length;
-    if (r.mark === 'x' && valid) score += 1;
+    // A citation has to say something about the requirement, not just exist.
+    const evidence = r.ids.filter((id) => !hidden.has(id)).map((id) => overrides.get(id) ?? ctx.resume.byId.get(id)?.text ?? '').join(' ') + ' ' + ctx.facts;
+    const proven = !valid || shares(r.label, evidence);
+    if (valid && !proven) problems.push(`"${r.label}" cites ${r.ids.join(', ')}, but they don't mention it. Counted as half until they do.`);
+    if (r.mark === 'x' && valid) score += proven ? 1 : 0.5;
     else if (r.mark === '~' && valid) score += 0.5;
   }
   const gaps = requirements.filter((r) => r.mark === ' ');
@@ -341,7 +416,7 @@ function writeTracker() {
   const rows = apps.map((a) => `| ${a.company ?? ''} | ${a.role ?? ''} | ${a.status ?? ''} | ${a.created ?? ''} | ${a.applied ?? ''} | [${a.slug}](applications/${a.slug}/) |`);
   write(P.tracker, `# Applications
 
-Generated by \`drft list\`. Edit status with \`drft status <application> <status>\`.
+Generated by \`drft track\`. Change a status with \`drft track <application> <status>\`.
 
 | Company | Role | Status | Created | Applied | Folder |
 |---|---|---|---|---|---|
@@ -359,6 +434,11 @@ function cmdList() {
   for (const a of apps) say(`${w(a.company, 18)} ${w(a.role, 28)} ${w(a.status, 10)} ${w(a.applied, 11)} ${dim(a.slug)}`);
 }
 
+function cmdTrack() {
+  if (rest.length >= 2) return cmdStatus();
+  return cmdList();
+}
+
 function cmdTells() {
   if (flags.json) return say(JSON.stringify(TELLS, null, 2));
   say(bold('The 12 tells of resume slop'));
@@ -368,26 +448,25 @@ function cmdTells() {
 function help() {
   say(`${bold('drft')} ${VERSION} · AI edits. You decide.
 
-  ${bold('drft init')} <resume.md>          set up a workspace and measure your voice
-  ${bold('drft lint')} [file]               find resume slop in any resume. No AI used
-  ${bold('drft tells')}                     the 12 tells of resume slop
-  ${bold('drft voice')}                     re-measure your voice fingerprint
-  ${bold('drft new')} "Company" "Role"      start an application
-  ${bold('drft check')} <app>               check proposed edits for invented facts
-  ${bold('drft accept')} <app> <e1…|all>    accept edits that pass
-  ${bold('drft reject')} <app> <e1…|all>    keep your own wording
-  ${bold('drft build')} <app>               write the tailored resume.md and resume.html
-  ${bold('drft match')} <app>               requirement coverage, gaps and keywords
-  ${bold('drft status')} <app> <status>     ${STATUSES.join(' | ')}
-  ${bold('drft list')}                      every application and where it stands
+  ${bold('drft init')} <resume.md> [--source original.txt]   set up, measure your style, check the import
+  ${bold('drft lint')} [file]                 find resume slop in any resume. --tells lists all 12
+  ${bold('drft new')} "Company" "Role"        start an application
+  ${bold('drft check')} <app>                 check proposed edits for invented facts
+  ${bold('drft accept')} <app> <e1…|all>      accept edits that pass, and rebuild the version to send
+  ${bold('drft reject')} <app> <e1…|all>      keep your own wording, and rebuild
+  ${bold('drft match')} <app>                 requirement coverage, gaps and keywords
+  ${bold('drft track')} [app status]          every application, or set one's status (${STATUSES.join(', ')})
 
+  Run ${bold('drft init')} again with no file after you edit resume.md or facts.md yourself.
   --dir <path>   workspace folder (default ./drft)     --json   machine-readable output`);
 }
 
 const commands = {
-  init: cmdInit, voice: cmdVoice, lint: cmdLint, tells: cmdTells, new: cmdNew, check: cmdCheck,
-  accept: () => cmdDecide('accepted'), reject: () => cmdDecide('rejected'), build: cmdBuild,
-  match: cmdMatch, status: cmdStatus, list: cmdList, help,
+  init: cmdInit, lint: cmdLint, new: cmdNew, check: cmdCheck,
+  accept: () => cmdDecide('accepted'), reject: () => cmdDecide('rejected'),
+  match: cmdMatch, track: cmdTrack, help,
+  // Older names, kept so scripts and habits from 0.1 keep working.
+  voice: () => cmdInit(), tells: cmdTells, build: cmdBuild, status: cmdStatus, list: cmdList,
 };
 
 if (flags.version) say(VERSION);

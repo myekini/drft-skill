@@ -3,7 +3,7 @@ name: drft
 description: "Tailor a resume to a job description without inventing facts or losing the writer's voice, and track every application. Use when someone wants to tailor, update, check or improve a resume or CV, pastes a job description, asks how well they match a role, wants to find AI-sounding 'resume slop', or wants to keep track of which resume went to which job. Edits are line-level diffs that a zero-token checker must pass before they can be accepted."
 license: MIT
 user-invocable: true
-argument-hint: "[init · lint · tailor <job> · check · accept · build · match · track] [target]"
+argument-hint: "[init · lint · tailor <job> · match · track] [target]"
 ---
 
 # DRFT: AI edits. You decide.
@@ -18,7 +18,8 @@ The workspace is `./drft/` (see [reference/format.md](reference/format.md)):
 
 ```
 drft/resume.md        base resume, every editable line has an id like {#b4}
-drft/voice.md         measured voice fingerprint
+drft/source.txt       the original resume text, as extracted. Never edit it
+drft/voice.md         measured writing style
 drft/facts.md         facts the person confirmed: the only new material edits may use
 drft/applications/<slug>/  job.md · plan.md · edits.md · resume.md · resume.html
 ```
@@ -32,10 +33,10 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 | "set up", shares a resume, `init` | Import: [reference/format.md](reference/format.md#importing-a-resume) |
 | "check my resume", "does it sound like AI", `lint` | `drft lint`, then explain the top 3 tells in plain words. Offer to fix them as edits |
 | pastes a job description, "tailor", `tailor` | Tailor: [reference/tailor.md](reference/tailor.md) |
-| "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. Never edit statuses by hand |
-| "make the PDF", `build` | `drft build <app>`, then tell them to open `resume.html` and print to PDF |
+| "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. This also rewrites the version to send. Tell them to open `resume.html` and print to PDF |
 | "how well do I match", `match` | `drft match <app>` and report both numbers and the real gaps |
-| "I applied", "I got an interview", `track` | `drft status <app> <status>`; `drft list` to show everything |
+| "I applied", "I got an interview", `track` | `drft track <app> <status>`; `drft track` to show everything |
+| "I changed my resume", "add this job" | They edit `resume.md` (new facts go in `facts.md`), then `drft init` with no file to re-check and re-measure |
 
 ## Rules that never bend
 
@@ -47,14 +48,15 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 6. **Keep every detail.** Every number and named thing in the original line must survive the edit.
 7. **Run `drft check` on every edit before you show it.** Fix or drop anything blocked. Never present a blocked edit as a suggestion.
 8. **The person decides.** Nothing is accepted until they say so.
+9. **Every change goes through drft.** Never write `drft/resume.md`, `source.txt` or an application's `resume.md` yourself after setup. `drft check` compares them with the original and with the accepted edits, and blocks anything that doesn't match.
 
 ## Saving tokens
 
 The resume is code. Treat it the same way.
 
 - Read `resume.md` and `voice.md` once per session. Don't re-read them unless they changed.
-- **Never print or rewrite the whole resume.** Write only `edits.md` blocks: a few lines per edit. `drft build` assembles the tailored version.
-- Use `drft accept`, `reject`, `status` and `build` instead of editing files by hand.
+- **Never print or rewrite the whole resume.** Write only `edits.md` blocks: a few lines per edit. `drft accept` assembles the tailored version.
+- Use `drft accept`, `reject` and `track` instead of editing files by hand.
 - Show the person diffs, not documents.
 
 ## How to show edits

@@ -47,11 +47,11 @@ AI resume tools fail in three ways. They add numbers you never measured, often l
 
 DRFT is built the other way round:
 
-- **Nothing invented.** Every number, tool, title and claim in an edit must already be in your resume or in `facts.md`, the facts you confirmed. The checker enforces this in code. A prompt can't override it.
-- **Your voice.** DRFT measures how you write (length, verbs, tense, punctuation, spelling) and flags edits that drift from it.
+- **Nothing invented.** Every number, tool, title and result in an edit must already be in your resume or in `facts.md`, the facts you confirmed. The checker enforces this in code, on every edit that goes through DRFT. It also checks your imported resume against the original file, and the version you send against your resume plus the edits you accepted, so changes made around it are caught too.
+- **Your style.** DRFT measures how you write (bullet length, opening verbs, tense, person, punctuation, spelling) and flags edits that drift from it. It's a style check, not a model of your voice.
 - **Edits, not rewrites.** Changes are proposed one line at a time, as diffs. Titles, employers and dates can't be touched. Nothing changes until you accept it.
 - **Every application tracked.** Each job gets its own folder with the description, the edits and the exact version you sent.
-- **Light on tokens.** The AI reads your resume once and writes short edit blocks. The checker assembles each version.
+- **Light on tokens.** The AI reads your resume once per session and writes short edit blocks instead of whole resumes. The checker assembles each version.
 
 ## Install
 
@@ -96,7 +96,7 @@ A tailoring session goes like this:
 2. **Ask first.** If a line would be stronger with a number DRFT doesn't have, it asks you. Your answer goes into `facts.md` and carries over to every future application.
 3. **Propose edits.** A few small changes, in your voice, using only your facts.
 4. **Check.** `drft check` runs on every edit before you see it. Blocked edits are fixed or dropped.
-5. **You decide.** Accept or keep your own wording, edit by edit. `drft build` writes the tailored resume as Markdown and a print-ready HTML page.
+5. **You decide.** Accept or keep your own wording, edit by edit. Each decision rewrites the tailored resume as Markdown and a print-ready HTML page.
 
 Here's the checker on three edits a model wrote for a data engineering role:
 
@@ -166,18 +166,14 @@ The first is how much of the job your resume shows. The second is how much of wh
 
 | Command | Does |
 |---|---|
-| `drft init <resume.md>` | Set up a workspace and measure your voice |
-| `drft lint [file]` | Find resume slop in any resume |
-| `drft tells` | List the 12 tells |
-| `drft voice` | Re-measure your voice |
+| `drft init <resume.md> --source <original.txt>` | Set up, measure your style, and check the import against the original. Run `drft init` alone after you edit `resume.md` or `facts.md` |
+| `drft lint [file]` | Find resume slop in any resume. `--tells` lists all 12 |
 | `drft new "Company" "Role"` | Start an application |
-| `drft check <app>` | Check proposed edits. Exits 1 if any are blocked |
-| `drft accept <app> <e1 … \| all>` | Accept edits that pass |
-| `drft reject <app> <e1 … \| all>` | Keep your own wording |
-| `drft build <app>` | Write the tailored `resume.md` and `resume.html` |
+| `drft check <app>` | Check proposed edits, the import and the version to send. Exits 1 if anything is blocked |
+| `drft accept <app> <e1 … \| all>` | Accept edits that pass, and rewrite the version to send |
+| `drft reject <app> <e1 … \| all>` | Keep your own wording, and rewrite the version to send |
 | `drft match <app>` | Requirement coverage, gaps and keywords |
-| `drft status <app> <status>` | `drafting`, `applied`, `interview`, `offer`, `rejected`, `withdrawn` |
-| `drft list` | Every application and where it stands |
+| `drft track [<app> <status>]` | Every application, or set one's status: `drafting`, `applied`, `interview`, `offer`, `rejected`, `withdrawn` |
 
 Every command takes `--json` for machine-readable output and `--dir <path>` to use a workspace other than `./drft`.
 
@@ -188,6 +184,7 @@ Plain Markdown, in one folder:
 ```text
 drft/
 ├── resume.md            your base resume; every editable line has an id like {#b4}
+├── source.txt           your original resume text, for the import check
 ├── voice.md             how you write, measured
 ├── facts.md             facts you confirmed
 ├── applications.md      the tracker
@@ -210,11 +207,13 @@ The checker makes no network calls. Your resume goes only to the AI model you al
 
 **Is this a resume builder?** No. It edits the resume you already have. It won't write one from scratch.
 
-**Does it work with ChatGPT?** Through Codex today. An MCP server for any MCP client is next on the [roadmap](CHANGELOG.md).
+**Does it work with ChatGPT?** Through Codex. Other agents that read skills may work, but we only test Claude and Codex.
 
-**What about PDF and Word files?** Your agent reads them and transcribes them word for word into `resume.md`. Output is a clean, single-column page you print to PDF.
+**What about PDF and Word files?** Your agent extracts the text with a tool, transcribes it word for word into `resume.md`, and `drft init --source` checks that every number and name matches the original. Output is a clean, single-column page you print to PDF.
 
-**Can it guarantee an interview?** No. It can make sure everything true about you is easy to see, and that nothing on the page is false.
+**Can it guarantee an interview?** No. It makes what's true about you easy to see, and blocks the common ways an AI adds what isn't.
+
+**Is the checker perfect?** No. It's a set of rules, and rules miss things: a claim reworded with no number, tool or outcome verb can get past it. When it's unsure it warns rather than stays quiet. Report anything it misses or flags wrongly.
 
 ## Contributing
 

@@ -68,13 +68,12 @@ drft check <app> --json
 
 Then show the edits as diffs (see SKILL.md, "How to show edits") and wait.
 
-## 6. Accept, build, track
+## 6. Accept and track
 
 ```
-drft accept <app> e1 e3      # only what they chose
-drft build <app>             # writes resume.md and resume.html for this application
+drft accept <app> e1 e3      # only what they chose; rewrites resume.md and resume.html
 drft match <app>             # final numbers and gaps
-drft status <app> applied    # when they send it
+drft track <app> applied     # when they send it
 ```
 
 Tell them where `resume.html` is and to print it to PDF. Report the match numbers in one line, and name the real gaps so they can prepare for them.

@@ -5,7 +5,10 @@ const NUMBER_WORDS = {
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
   eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
   seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, million: 1e6, billion: 1e9,
-  dozen: 12, twice: 2, double: 2, doubled: 2, triple: 3, tripled: 3, half: 0.5, halved: 0.5,
+  dozen: 12, twice: 2, double: 2, doubled: 2, doubles: 2, doubling: 2, twofold: 2,
+  triple: 3, tripled: 3, triples: 3, tripling: 3, threefold: 3,
+  quadruple: 4, quadrupled: 4, quadrupling: 4, fourfold: 4,
+  half: 0.5, halved: 0.5, halves: 0.5, halving: 0.5,
 };
 
 export const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -57,8 +60,10 @@ export function terms(s) {
     const lower = t.toLowerCase();
     if (/\d/.test(text[m.index - 1] ?? '')) return; // the "M" in "400M" is a unit, not a name
     if (NOT_TERMS.has(lower)) return;
-    const before = text.slice(0, m.index).trimEnd();
-    const sentenceStart = i === 0 || /[.!?:;•–—(]$/.test(before) || before === '';
+    const raw = text.slice(0, m.index);
+    const before = raw.trimEnd();
+    // A new line, or Markdown's "#", "-" or "*" in front of it, starts a sentence too.
+    const sentenceStart = i === 0 || before === '' || /[.!?:;•–—(]$/.test(before) || /(^|\n)[ \t]*(?:[#*-]+[ \t]*)?$/.test(raw);
     const isTerm =
       /[A-Z].*[A-Z]/.test(t) || // AWS, GraphQL
       /[a-z][A-Z]/.test(t) || // iOS, eBay
@@ -96,3 +101,23 @@ const IRREGULAR_PAST = new Set([
 export const isPast = (w) => /ed$/.test(w) || IRREGULAR_PAST.has(w);
 
 export const FIRST_PERSON = /(^|[^A-Za-z])(I|[Mm]y|[Mm]e|[Mm]yself|[Mm]ine)(?=$|[^A-Za-z])/;
+
+// Tools and platforms people often write in lowercase or at the start of a
+// sentence, where capitalisation can't tell a name from an ordinary word.
+export const TOOLS = [
+  'python', 'java', 'javascript', 'typescript', 'golang', 'rust', 'ruby', 'scala', 'kotlin', 'swift', 'php', 'perl', 'haskell', 'elixir', 'clojure', 'matlab', 'julia',
+  'sql', 'nosql', 'postgres', 'postgresql', 'mysql', 'sqlite', 'mongodb', 'redis', 'cassandra', 'dynamodb', 'elasticsearch', 'opensearch', 'snowflake', 'bigquery', 'redshift', 'databricks', 'clickhouse', 'neo4j', 'oracle',
+  'spark', 'pyspark', 'hadoop', 'hive', 'kafka', 'flink', 'beam', 'airflow', 'dagster', 'prefect', 'dbt', 'fivetran', 'looker', 'tableau', 'metabase', 'superset', 'excel', 'powerbi',
+  'pandas', 'numpy', 'scipy', 'polars', 'pytorch', 'tensorflow', 'keras', 'jax', 'sklearn', 'scikit-learn', 'xgboost', 'lightgbm', 'huggingface', 'langchain', 'llamaindex', 'mlflow', 'kubeflow', 'sagemaker', 'vertex',
+  'react', 'nextjs', 'next.js', 'vue', 'nuxt', 'angular', 'svelte', 'redux', 'tailwind', 'webpack', 'vite', 'node', 'node.js', 'nodejs', 'express', 'nestjs', 'django', 'flask', 'fastapi', 'rails', 'laravel', 'spring', 'graphql', 'grpc', 'rest',
+  'docker', 'kubernetes', 'k8s', 'helm', 'terraform', 'pulumi', 'ansible', 'chef', 'puppet', 'jenkins', 'circleci', 'argocd', 'istio', 'envoy', 'nginx', 'linux', 'bash',
+  'aws', 'gcp', 'azure', 'lambda', 'ec2', 's3', 'cloudflare', 'vercel', 'heroku', 'firebase', 'supabase',
+  'datadog', 'grafana', 'prometheus', 'splunk', 'sentry', 'newrelic', 'pagerduty', 'opentelemetry',
+  'git', 'github', 'gitlab', 'bitbucket', 'jira', 'confluence', 'figma', 'sketch', 'notion', 'salesforce', 'hubspot', 'marketo', 'zendesk', 'segment', 'amplitude', 'mixpanel', 'stripe', 'shopify', 'sap', 'workday', 'netsuite',
+  'ios', 'android', 'flutter', 'xamarin', 'unity', 'unreal',
+  'hipaa', 'gdpr', 'soc2', 'pci', 'iso27001', 'scrum', 'kanban', 'safe', 'pmp', 'cpa', 'cfa',
+];
+
+// Verbs that claim a result. An edit can't add one the line didn't state.
+export const OUTCOME = /^(increas|improv|reduc|boost|grow|grew|grown|lower|accelerat|decreas|eliminat|shorten|expand|outperform|exceed|maximi[sz]|minimi[sz]|sav(e|ed|es|ing)$|cut$|cuts$|cutting$|doubl|tripl|halv|sped$)/;
+export const outcomeWords = (s) => new Set(wordList(s).filter((w) => OUTCOME.test(w)).map((w) => w.slice(0, 5)));

@@ -7,17 +7,18 @@ If the checker can't run, apply these by hand to every edit before you show it.
 ---
 
 ### 1. Phantom metric · blocks
-**A number nobody gave it.**
+**A number or result nobody gave it.**
 > Worked with stakeholders to improve data quality ~~by 40%~~.
 
 The 40% came from the job description. Nobody measured it. The interviewer will ask "How did you measure that 40%?" and there's no answer.
+A result with no number counts too: "Built pipelines ~~that increased revenue~~", "~~doubling~~ throughput". If the original line doesn't say it improved, increased, reduced, cut or doubled anything, the edit can't.
 **Instead:** ask for the real number. If there isn't one, leave the line without one.
 
 ### 2. Borrowed claim · blocks
 **A skill or tool copied from the job description, or from nowhere.**
 > Ran batch ETL on ~~Kubernetes~~.
 
-The job asked for Kubernetes, so the AI added it.
+The job asked for Kubernetes, so the AI added it. Caught in any case ("kubernetes", "pandas") and at the start of a sentence, for anything the job description names and for common tools.
 **Instead:** a requirement you don't meet is a gap. Say so.
 
 ### 3. Title creep · blocks
@@ -51,7 +52,7 @@ A 9-word writer doesn't suddenly produce 28-word bullets. Stay near their median
 > ~~Builds~~ Built data pipelines… (at a job they left in 2021)
 
 ### 9. Vague quantifier · warns
-**"Various", "numerous", "multiple" with nothing behind them.**
+**"Various", "numerous", "multiple", "significantly", "dramatically" with nothing behind them.**
 > Shipped ~~numerous~~ features. → Shipped 12 features. *(if they told you 12)*
 
 ### 10. Em-dash tell · warns
@@ -73,4 +74,7 @@ These describe a duty, not a result. Lead with what changed.
 - **Unknown line.** The edit points at a heading, the contact block or an id that doesn't exist. Titles, employers and dates can't be edited.
 - **Locked line.** The person locked it.
 - **Stale edit.** The line changed after the edit was written. Write it again.
+- **Not in your original** (blocks). `resume.md` has a number or name the original resume text (`source.txt`) doesn't. The import added it, or something changed `resume.md` later. Put it in `facts.md` if it's true.
+- **Lost on import** (warns). The original has a number or name `resume.md` doesn't.
+- **Edited outside DRFT** (blocks). An application's `resume.md` isn't the base resume plus the accepted edits. Put the change in `edits.md` and accept it.
 - **Moved fact** (warns). A number or name taken from a different line. Make sure it belongs to this role and not another one.

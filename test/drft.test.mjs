@@ -139,7 +139,7 @@ test('render hides lines for one version and drops a section left empty', () => 
   assert.ok(out.includes('## Education'));
 });
 
-test('end to end: init, new, check, accept, build, match, status', () => {
+test('end to end: init, new, check, accept, match, track', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
   const run = (...a) => execFileSync(process.execPath, [cli, '--dir', dir, ...a], { encoding: 'utf8' });
   run('init', path.join(root, 'examples/alex-morgan.md'));
@@ -162,7 +162,7 @@ test('end to end: init, new, check, accept, build, match, status', () => {
   assert.match(edits, /## e1 · b4 · accepted/);
   assert.match(edits, /## e2 · b3 · proposed/);
 
-  run('build', slug);
+  // accept rebuilt the version to send.
   const built = fs.readFileSync(path.join(folder, 'resume.md'), 'utf8');
   assert.match(built, /Built 40 data pipelines used by six product teams\./);
   assert.doesNotMatch(built, /by 40%/);
@@ -174,6 +174,59 @@ test('end to end: init, new, check, accept, build, match, status', () => {
   assert.equal(match.ofWhatYouHave, 100);
   assert.deepEqual(match.gaps, ['Kubernetes']);
 
-  run('status', slug, 'applied');
+  run('track', slug, 'applied');
   assert.match(fs.readFileSync(path.join(dir, 'applications.md'), 'utf8'), /Ledgerline \| Senior Data Engineer \| applied/);
+  assert.match(run('track'), /Ledgerline/);
+
+  // Editing the version to send by hand is caught.
+  fs.appendFileSync(path.join(folder, 'resume.md'), '- Led a team of 12 engineers.\n');
+  const outside = spawnSync(process.execPath, [cli, '--dir', dir, 'check', slug], { encoding: 'utf8' });
+  assert.equal(outside.status, 1);
+  assert.match(outside.stdout, /Edited outside DRFT/);
+
+  // So is an AI quietly changing the base resume.
+  const base = path.join(dir, 'resume.md');
+  fs.writeFileSync(base, fs.readFileSync(base, 'utf8').replace('Built data pipelines for product teams.', 'Built data pipelines on Kubernetes for product teams.'));
+  const imported = spawnSync(process.execPath, [cli, '--dir', dir, 'check', slug], { encoding: 'utf8' });
+  assert.equal(imported.status, 1);
+  assert.match(imported.stdout, /Not in your original: "Kubernetes"/);
+  const refused = spawnSync(process.execPath, [cli, '--dir', dir, 'accept', slug, 'all'], { encoding: 'utf8' });
+  assert.equal(refused.status, 1);
+});
+
+test('init checks the import against the original text', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
+  const original = path.join(dir, 'original.txt');
+  const md = path.join(dir, 'resume.md');
+  fs.writeFileSync(original, 'Alex Morgan\nEXPERIENCE\nData Engineer, Northwind, 2021 to 2024\nBuilt pipelines serving 400M events daily.\nUsed Spark and Airflow.\n');
+  fs.writeFileSync(md, '# Alex Morgan\n## Experience\n### Data Engineer | Northwind | 2021 – 2024\n- Built pipelines serving 500M events daily.\n- Used Spark.\n');
+  const r = spawnSync(process.execPath, [cli, '--dir', path.join(dir, 'drft'), 'init', md, '--source', original], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /"500m" is in resume.md but not in your original/);
+  assert.match(r.stdout, /"400m" is in your original but not in resume.md/);
+  assert.match(r.stdout, /"Airflow" is in your original but not in resume.md/);
+});
+
+test('match only fully counts citations that mention the requirement', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
+  const run = (...a) => execFileSync(process.execPath, [cli, '--dir', dir, ...a], { encoding: 'utf8' });
+  run('init', path.join(root, 'examples/alex-morgan.md'));
+  run('new', 'Acme', 'Engineer');
+  const [slug] = fs.readdirSync(path.join(dir, 'applications'));
+  fs.writeFileSync(path.join(dir, 'applications', slug, 'plan.md'), '## Requirements\n- [x] Data pipelines — b4\n- [x] Kubernetes in production — b4\n');
+  const m = JSON.parse(run('match', slug, '--json'));
+  assert.equal(m.coverage, 75);
+  assert.ok(m.problems.some((p) => p.includes('Kubernetes in production')));
+});
+
+test('edits that invent results or borrow lowercase tools are blocked', () => {
+  const resume = parseResume('## Experience\n- Built data pipelines for product teams. {#b1}\n');
+  const ctx = { resume, resumeText: 'Built data pipelines for product teams.', facts: '', job: 'We use pandas and Kubernetes.', voice: { ownBuzzwords: [], p90Words: 20 }, keywords: [] };
+  const tells = (after) => checkEdit({ target: 'b1', after }, ctx).map((f) => f.tell);
+  assert.ok(tells('Built data pipelines in pandas for product teams.').includes('borrowed-claim'));
+  assert.ok(tells('Kubernetes pipelines built for product teams.').includes('borrowed-claim'));
+  assert.ok(tells('Built data pipelines for product teams that increased revenue.').includes('phantom-metric'));
+  assert.ok(tells('Built data pipelines for product teams, doubling throughput.').includes('phantom-metric'));
+  assert.ok(tells('Built data pipelines for product teams, significantly faster.').includes('vague-quantifier'));
+  assert.deepEqual(tells('Built data pipelines used by product teams.'), []);
 });
