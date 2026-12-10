@@ -4,7 +4,7 @@
 
 First release.
 
-- One skill for Claude, Codex, Cursor and other agents that read skills: set up, lint, tailor, match and track.
+- One skill for Claude and Codex: set up, lint, tailor, match and track.
 - `drft` checker with no AI and no dependencies. It blocks phantom metrics, borrowed claims, title creep and silent deletions, and warns on eight more tells of resume slop.
 - Voice fingerprint measured from your own resume.
 - Honest match: requirement coverage, real gaps and keywords.

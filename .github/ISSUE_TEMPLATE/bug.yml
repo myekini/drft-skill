@@ -19,7 +19,7 @@ body:
     id: agent
     attributes:
       label: Where you ran it
-      placeholder: Claude Code, Codex, Cursor, terminal…
+      placeholder: Claude Code, Codex, Claude app, terminal…
   - type: input
     id: env
     attributes:

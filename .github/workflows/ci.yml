@@ -28,4 +28,4 @@ jobs:
           node plugins/drft/skills/drft/scripts/drft.mjs lint examples/slop-resume.md
           node plugins/drft/skills/drft/scripts/drft.mjs lint examples/alex-morgan.md
       - name: Manifests are valid JSON
-        run: node -e "for (const f of ['package.json','.claude-plugin/marketplace.json','plugins/drft/.claude-plugin/plugin.json','plugins/drft/.codex-plugin/plugin.json','plugins/drft/.cursor-plugin/plugin.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
+        run: node -e "for (const f of ['package.json','.claude-plugin/marketplace.json','plugins/drft/.claude-plugin/plugin.json','plugins/drft/.codex-plugin/plugin.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"

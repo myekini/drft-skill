@@ -4,7 +4,7 @@
 
 **Tailored. Not invented.**
 
-A resume skill for Claude, Codex and Cursor that tailors your resume to a job in your own words,<br>and a checker that blocks anything the AI made up before you see it.
+A resume skill for Claude and Codex that tailors your resume to a job in your own words,<br>and a checker that blocks anything the AI made up before you see it.
 
 [![CI](https://github.com/myekini/drft-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/myekini/drft-skill/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/drft-resume?label=npm&color=0B8F66)](https://www.npmjs.com/package/drft-resume)
@@ -24,16 +24,19 @@ $ npx drft-resume lint resume.md
 
 DRFT lint · resume.md · 6 lines · no AI used
 
-   9  Spearheaded various cross-functional initiatives to deliver innovative, best-in-class…
+   9  Spearheaded various cross-functional initiatives to deliver innovative, best-in-class user …
         ! Buzzword soup: "spearheaded"
         ! Buzzword soup: "best-in-class"
+        ! Buzzword soup: "innovative"
         ! Vague quantifier: "various"
         ! No result: no number or outcome
   12  Helped with numerous launches across multiple markets.
         ! Weak opener: opens with "helped with"
         ! Vague quantifier: "numerous"
+        ! Vague quantifier: "multiple"
+        ! No result: no number or outcome
 
-27 tells in 6 of 6 lines.
+26 tells in 6 of 6 lines.
 ```
 
 Try it on your own resume. It runs locally, with no AI, no API key and no account.
@@ -59,7 +62,7 @@ DRFT is built the other way round:
 /plugin install drft@drft
 ```
 
-**Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and other agents that read skills**
+**Codex**
 
 ```bash
 npx skills add myekini/drft-skill

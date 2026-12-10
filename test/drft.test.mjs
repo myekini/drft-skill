@@ -113,6 +113,9 @@ test('lint finds slop in a resume without any AI', () => {
   const results = lintResume(resume);
   const all = results.flatMap((r) => r.findings.map((f) => f.tell));
   for (const t of ['buzzword-soup', 'weak-opener', 'vague-quantifier', 'i-slip', 'em-dash', 'no-result']) assert.ok(all.includes(t), t);
+  // The README shows this exact count. Change both together.
+  assert.equal(all.length, 26);
+  assert.equal(results.length, 6);
   assert.equal(lintResume(parseResume(example)).flatMap((r) => r.findings).filter((f) => f.tell === 'buzzword-soup').length, 0);
 });
 
