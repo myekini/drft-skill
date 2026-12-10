@@ -1,10 +1,11 @@
 <div align="center">
 
-# DRFT
-
-**Tailored. Not invented.**
-
-A resume skill for Claude and Codex that tailors your resume to a job in your own words,<br>and a checker that blocks anything the AI made up before you see it.
+<a href="https://drft.io/skill">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.png">
+    <img alt="DRFT: Tailored. Not invented. drft check blocks two of three AI edits: a phantom 40% metric, and a borrowed Kubernetes claim with title creep." src=".github/assets/hero-light.png" width="100%">
+  </picture>
+</a>
 
 [![CI](https://github.com/myekini/drft-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/myekini/drft-skill/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/drft-resume?label=npm&color=0B8F66)](https://www.npmjs.com/package/drft-resume)
@@ -13,11 +14,23 @@ A resume skill for Claude and Codex that tailors your resume to a job in your ow
 [![Dependencies](https://img.shields.io/badge/dependencies-0-111111)](package.json)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-0B8F66)](plugins/drft/skills/drft/SKILL.md)
 
-[Install](#install) · [The 12 tells](#the-12-tells-of-resume-slop) · [How it works](#how-it-works) · [Commands](#commands) · [drft.io](https://drft.io/skill)
+[Install](#install) · [The 12 tells](#the-12-tells-of-resume-slop) · [How it works](#how-it-works) · [Commands](#commands) · [Try it in your browser](https://drft.io/skill)
 
 </div>
 
----
+## What it is
+
+**DRFT is a free resume skill for Claude Code and Codex.** Paste a job description and it tailors your resume the way a careful editor would: small edits to lines you already wrote, in your own style, using only facts you gave it.
+
+Every edit goes through `drft`, a checker written in code, before you see it. If the AI adds a number you never measured, a tool you never used or a title you never held, the edit is blocked. A prompt can ask a model to be honest. The checker doesn't ask.
+
+- **Install** in Claude Code with two commands, or in Codex with one. [See below](#install).
+- **Set up** by saying "set up DRFT with my resume" and attaching your PDF or Word file.
+- **Tailor** by pasting a job description. You accept or reject each edit, and every job keeps the exact version you sent.
+
+## Try the checker in 10 seconds
+
+No install, no AI, no account:
 
 ```console
 $ npx drft-resume lint resume.md
@@ -39,7 +52,7 @@ DRFT lint · resume.md · 6 lines · no AI used
 26 tells in 6 of 6 lines.
 ```
 
-Try it on your own resume. It runs locally, with no AI, no API key and no account.
+It runs on your machine and makes no network calls. Or paste your resume at [drft.io/skill](https://drft.io/skill): the same checker runs in your browser and nothing is uploaded.
 
 ## Why DRFT
 
