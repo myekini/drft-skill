@@ -32,7 +32,7 @@ Node 18 or later. There are no dependencies to install, and there won't be: the 
 - **Every change to a tell comes with a test**: one line that should fire, and one that shouldn't.
 - **Blocking is reserved for invention.** Only the four blocking tells (phantom metric, borrowed claim, title creep, silent deletion) may stop an edit. Style problems warn.
 - **Prefer missing a tell to flagging a good line.** A false positive teaches people to ignore the checker.
-- **The names of the 12 tells are fixed.** They're used across the skill, the docs and drft.io. Open an issue before renaming one.
+- **The names of the 12 tells are fixed.** They're used across the skill, the docs and usedrft.com. Open an issue before renaming one.
 - **No AI in the checker.** Everything in `scripts/` must be deterministic and work offline.
 - **Write like the product.** Short sentences, no buzzwords, no em dashes. Run `drft lint` on your own copy if you're unsure.
 

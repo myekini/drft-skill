@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://drft.io/skill">
+<a href="https://usedrft.com/skill">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.png">
     <img alt="DRFT: Tailored. Not invented. drft check blocks two of three AI edits: a phantom 40% metric, and a borrowed Kubernetes claim with title creep." src=".github/assets/hero-light.png" width="100%">
@@ -14,64 +14,28 @@
 [![Dependencies](https://img.shields.io/badge/dependencies-0-111111)](package.json)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-0B8F66)](plugins/drft/skills/drft/SKILL.md)
 
-[Install](#install) · [The 12 tells](#the-12-tells-of-resume-slop) · [How it works](#how-it-works) · [Commands](#commands) · [Try it in your browser](https://drft.io/skill)
+[Install](#install) · [The 12 tells](#the-12-tells-of-resume-slop) · [How it works](#how-it-works) · [Commands](#commands) · [Try it in your browser](https://usedrft.com/skill)
 
 </div>
 
-## Tailored. Not invented.
+## What it is
 
-**DRFT is a free resume skill for Claude Code and Codex.** It tailors the resume you already have: small edits, in your own style, using facts you wrote or confirmed.
+**DRFT is a free resume skill for Claude Code and Codex.** Paste a job description and it tailors your resume the way a careful editor would: small edits to lines you already wrote, in your own style, using only facts you gave it.
 
-Every proposed edit goes through a checker written in code. Invented numbers, borrowed tools and inflated scope are blocked before you see the suggestion. You decide which edits to accept. Each job keeps its own version.
+Every edit goes through `drft`, a checker written in code, before you see it. If the AI adds a number you never measured, a tool you never used or a title you never held, the edit is blocked. A prompt can ask a model to be honest. The checker doesn't ask.
 
-## Install
+- **Install** in Claude Code with two commands, or in Codex with one. [See below](#install).
+- **Set up** by saying "set up DRFT with my resume" and attaching your PDF or Word file.
+- **Tailor** by pasting a job description. You accept or reject each edit, and every job keeps the exact version you sent.
 
-### Claude Code
+## Try the checker in 10 seconds
 
-Run both commands inside Claude Code:
-
-```text
-/plugin marketplace add myekini/drft-skill
-/plugin install drft@drft
-```
-
-### Codex
-
-Run this in your terminal and choose Codex when prompted:
-
-```bash
-npx skills add myekini/drft-skill
-```
-
-Then open your agent, attach your PDF or Word resume, and say:
-
-> Set up DRFT with my resume.
-
-Once it is set up, paste a job description and ask DRFT to tailor your resume.
-
-The checker requires Node 18 or later and has no runtime dependencies. Your agent handles PDF and Word extraction.
-
-<details>
-<summary>Using the Claude app?</summary>
-
-Package the contents of [`plugins/drft/skills/drft`](plugins/drft/skills/drft) as a skill ZIP and upload it under Settings → Capabilities → Skills. Turn on code execution so the checker can run.
-
-</details>
-
-## Try the checker
-
-Check an existing Markdown or plain-text resume without an AI model or account:
-
-```bash
-npx drft-resume lint resume.md
-```
-
-`npx` may download the package on first use. The checker itself runs locally and makes no network calls.
-
-Example output from the [sample resume](examples/slop-resume.md), with some findings omitted here:
+No install, no AI, no account:
 
 ```console
-DRFT lint · slop-resume.md · 6 lines · no AI used
+$ npx drft-resume lint resume.md
+
+DRFT lint · resume.md · 6 lines · no AI used
 
    9  Spearheaded various cross-functional initiatives to deliver innovative, best-in-class user …
         ! Buzzword soup: "spearheaded"
@@ -88,23 +52,56 @@ DRFT lint · slop-resume.md · 6 lines · no AI used
 26 tells in 6 of 6 lines.
 ```
 
-Prefer no download? Paste your resume at [drft.io/skill](https://drft.io/skill): the same checker runs in your browser and nothing is uploaded.
+It runs on your machine and makes no network calls. Or paste your resume at [usedrft.com/skill](https://usedrft.com/skill): the same checker runs in your browser and nothing is uploaded.
 
-Standalone lint finds writing tells such as buzzwords, vague quantifiers and weak openers. Detecting invented facts needs your original resume and confirmed facts, which the skill checks during tailoring.
+## Why DRFT
+
+AI resume tools fail in three ways. They add numbers you never measured, often lifted from the job description. They replace your sentences with the same phrases everyone else's resume uses. And they forget you, so every application starts from zero.
+
+DRFT is built the other way round:
+
+- **Nothing invented.** Every number, tool, title and result in an edit must already be in your resume or in `facts.md`, the facts you confirmed. The checker enforces this in code, on every edit that goes through DRFT. It also checks your imported resume against the original file, and the version you send against your resume plus the edits you accepted, so changes made around it are caught too.
+- **Your style.** DRFT measures how you write (bullet length, opening verbs, tense, person, punctuation, spelling) and flags edits that drift from it. It's a style check, not a model of your voice.
+- **Edits, not rewrites.** Changes are proposed one line at a time, as diffs. Titles, employers and dates can't be touched. Nothing changes until you accept it.
+- **Every application tracked.** Each job gets its own folder with the description, the edits and the exact version you sent.
+- **Light on tokens.** The AI reads your resume once per session and writes short edit blocks instead of whole resumes. The checker assembles each version.
+
+## Install
+
+**Claude Code**
+
+```text
+/plugin marketplace add myekini/drft-skill
+/plugin install drft@drft
+```
+
+**Codex**
+
+```bash
+npx skills add myekini/drft-skill
+```
+
+**Claude apps.** Download [`plugins/drft/skills/drft`](plugins/drft/skills/drft) as a ZIP and upload it under Settings → Capabilities → Skills. Turn on code execution so the checks can run.
+
+**Only the checker**
+
+```bash
+npx drft-resume lint resume.md
+```
+
+Requires Node 18 or later. No other dependencies.
 
 ## How it works
 
-Talk to your agent normally, or invoke the skill explicitly:
+Talk to your agent normally, or use the commands:
 
-| Task | Claude Code | Codex |
-|---|---|---|
-| Set up your resume | `/drft init` | `$drft init` |
-| Check your wording | `/drft lint` | `$drft lint` |
-| Tailor for a job | `/drft tailor` | `$drft tailor` |
-| See coverage and gaps | `/drft match` | `$drft match` |
-| Track applications | `/drft track` | `$drft track` |
-
-These are messages to your agent. The [terminal commands](#commands) below run the checker directly.
+```text
+/drft init      set up with your resume (PDF, Word or text)
+/drft lint      find resume slop
+/drft tailor    paste a job description
+/drft match     honest coverage and real gaps
+/drft track     what you sent where
+```
 
 A tailoring session goes like this:
 
@@ -142,9 +139,7 @@ DRFT check · Ledgerline · Senior Data Engineer  · no AI used
 
 ## The 12 tells of resume slop
 
-`drft check` checks proposed edits against your original lines, confirmed facts and job description. The first four tells block an edit; the others warn.
-
-`drft lint` works on a resume by itself. It catches writing tells, but cannot establish whether a fact was invented or whether an edit changed your voice. Those checks need the skill’s workspace.
+`drft check` and `drft lint` detect all twelve in code. The first four block an edit outright.
 
 | # | Tell | What it catches | |
 |--:|---|---|---|
@@ -182,8 +177,6 @@ The first is how much of the job your resume shows. The second is how much of wh
 
 ## Commands
 
-Your agent runs these for you. To run one yourself, use `npx drft-resume` in place of `drft`, or run `node plugins/drft/skills/drft/scripts/drft.mjs` from a clone of this repository.
-
 | Command | Does |
 |---|---|
 | `drft init <resume.md> --source <original.txt>` | Set up, measure your style, and check the import against the original. Run `drft init` alone after you edit `resume.md` or `facts.md` |
@@ -195,7 +188,7 @@ Your agent runs these for you. To run one yourself, use `npx drft-resume` in pla
 | `drft match <app>` | Requirement coverage, gaps and keywords |
 | `drft track [<app> <status>]` | Every application, or set one's status: `drafting`, `applied`, `interview`, `offer`, `rejected`, `withdrawn` |
 
-Use `--json` with `lint`, `check` or `match` for machine-readable results. Use `--dir <path>` to select a workspace other than `./drft`.
+Every command takes `--json` for machine-readable output and `--dir <path>` to use a workspace other than `./drft`.
 
 ## Your workspace
 
@@ -221,21 +214,19 @@ Your base resume is never overwritten. Lines can be hidden for one application w
 
 ## Privacy
 
-The checker runs locally and makes no network calls. Tailoring uses your chosen agent and model, so the resume and job description you share are subject to that service’s privacy settings.
-
-Keep your workspace private. Never commit a real resume to a public repository.
+The checker makes no network calls. Your resume goes only to the AI model you already use, and only when you ask it to do something. Keep your workspace in a private repository: **never commit a real resume to a public one.**
 
 ## FAQ
 
 **Is this a resume builder?** No. It edits the resume you already have. It won't write one from scratch.
 
-**Does it work in a regular ChatGPT chat?** This repository supports Codex and Claude. Other agents that read skills may work, but we only test Claude and Codex.
+**Does it work with ChatGPT?** Through Codex. Other agents that read skills may work, but we only test Claude and Codex.
 
 **What about PDF and Word files?** Your agent extracts the text with a tool, transcribes it word for word into `resume.md`, and `drft init --source` checks that every number and name matches the original. Output is a clean, single-column page you print to PDF.
 
 **Can it guarantee an interview?** No. It makes what's true about you easy to see, and blocks the common ways an AI adds what isn't.
 
-**Is the checker perfect?** No. It's a set of rules, and rules miss things: a claim reworded with no number, tool or outcome verb can get past it. Warnings are advisory, and a passing check is not a guarantee that every claim is true. Review each edit. Report anything the checker misses or flags wrongly.
+**Is the checker perfect?** No. It's a set of rules, and rules miss things: a claim reworded with no number, tool or outcome verb can get past it. When it's unsure it warns rather than stays quiet. Report anything it misses or flags wrongly.
 
 ## Contributing
 
@@ -248,4 +239,4 @@ npm test
 
 ## License
 
-[MIT](LICENSE). DRFT is also an editor app in progress at [drft.io](https://drft.io).
+[MIT](LICENSE). DRFT is also an editor app in progress at [usedrft.com](https://usedrft.com).

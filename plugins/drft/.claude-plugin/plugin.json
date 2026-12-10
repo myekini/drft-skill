@@ -3,8 +3,8 @@
   "displayName": "DRFT",
   "version": "0.2.0",
   "description": "Tailor your resume to any job without inventing facts or losing your voice. A zero-token checker blocks phantom metrics, borrowed claims and title creep, and every application is tracked.",
-  "author": { "name": "DRFT", "url": "https://drft.io" },
-  "homepage": "https://drft.io/skill",
+  "author": { "name": "DRFT", "url": "https://usedrft.com" },
+  "homepage": "https://usedrft.com/skill",
   "repository": "https://github.com/myekini/drft-skill",
   "license": "MIT",
   "keywords": ["resume","cv","job-search","tailor-resume","ats","career","job-application","ai-slop","writing"]
