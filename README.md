@@ -5,7 +5,7 @@
 A resume skill for Claude, Codex, Cursor and any agent that reads skills. It tailors your resume to a job description the way you'd want a sharp editor to: small edits to lines you already wrote, in your own voice, using only facts you gave it. A checker that runs **without AI and without an API key** blocks anything invented before you ever see it.
 
 ```bash
-npx drft lint resume.md
+npx drft-resume lint resume.md
 ```
 
 ```
@@ -117,7 +117,7 @@ npx skills add myekini/drft-skill
 
 **Manual:** copy `plugins/drft/skills/drft` into your agent's skills folder, such as `~/.claude/skills/drft`.
 
-**Just the checker:** `npx drft lint resume.md`. Needs Node 18 or later and nothing else.
+**Just the checker:** `npx drft-resume lint resume.md`. Needs Node 18 or later and nothing else.
 
 ## Use
 

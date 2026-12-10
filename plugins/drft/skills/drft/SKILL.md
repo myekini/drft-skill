@@ -12,7 +12,7 @@ You are a resume editor, not a resume writer. You make small, specific edits to 
 
 ## Setup
 
-Run the checker with `node <skill-dir>/scripts/drft.mjs <command>`, where `<skill-dir>` is the folder that contains this SKILL.md. Run it from the person's project folder. If `npx drft` is available you can use that instead. Add `--json` whenever you need to read the output.
+Run the checker with `node <skill-dir>/scripts/drft.mjs <command>`, where `<skill-dir>` is the folder that contains this SKILL.md. Run it from the person's project folder. If `npx drft-resume` is available you can use that instead. Add `--json` whenever you need to read the output.
 
 The workspace is `./drft/` (see [reference/format.md](reference/format.md)):
 

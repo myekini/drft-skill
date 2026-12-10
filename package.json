@@ -1,5 +1,5 @@
 {
-  "name": "drft",
+  "name": "drft-resume",
   "version": "0.1.0",
   "description": "Find resume slop and tailor your resume without inventing facts. The zero-token checker behind the DRFT skill.",
   "type": "module",
