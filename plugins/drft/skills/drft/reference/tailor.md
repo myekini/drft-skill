@@ -36,6 +36,16 @@ Three quick questions so I can show this without guessing:
 3. The role asks for Kubernetes. Have you used it? If not, we'll leave it as a gap.
 ```
 
+A strong line says what they did, how they did it, and what changed because of it. You can't invent the last part, so ask for it. Pick the questions that fit the line:
+
+- **Size:** how many, how much, how often? (pipelines, users, accounts, releases a month)
+- **Change:** what was better after? Faster, cheaper, fewer errors, more revenue? Roughly by how much?
+- **Who:** who used it or relied on it? How many people or teams?
+- **Scope:** did they lead it, own a part, or help? (Their answer sets the verb. Never upgrade it.)
+- **Fit:** the job asks for X. Have they used it? Where?
+
+"About 20" and "cut it from days to hours" are good answers. If they don't know, the line keeps its current wording.
+
 Add each answer to `facts.md` in their words. If they don't know a number, don't use one. "Roughly 40" is fine. A guess is not.
 
 ## 4. Write the edits
