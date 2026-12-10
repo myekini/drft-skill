@@ -1,0 +1,30 @@
+name: False positive
+description: A tell fired on a line that's fine
+labels: [false-positive]
+body:
+  - type: input
+    id: line
+    attributes:
+      label: The line
+      description: Anonymise names and employers. Keep the wording that triggered the tell.
+      placeholder: Built data pipelines for Acme's product teams.
+    validations:
+      required: true
+  - type: input
+    id: finding
+    attributes:
+      label: What DRFT said
+      placeholder: 'Borrowed claim (tell 2): "Acme" isn''t in your resume or facts.md.'
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it's wrong
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `npx drft-resume --version`

@@ -1,15 +1,28 @@
+<div align="center">
+
 # DRFT
 
 **Tailored. Not invented.**
 
-A resume skill for Claude, Codex, Cursor and any agent that reads skills. It tailors your resume to a job description the way you'd want a sharp editor to: small edits to lines you already wrote, in your own voice, using only facts you gave it. A checker that runs **without AI and without an API key** blocks anything invented before you ever see it.
+A resume skill for Claude, Codex and Cursor that tailors your resume to a job in your own words,<br>and a checker that blocks anything the AI made up before you see it.
 
-```bash
-npx drft-resume lint resume.md
-```
+[![CI](https://github.com/myekini/drft-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/myekini/drft-skill/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/drft-resume?label=npm&color=0B8F66)](https://www.npmjs.com/package/drft-resume)
+[![License: MIT](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A518-111111)](package.json)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-111111)](package.json)
+[![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-0B8F66)](plugins/drft/skills/drft/SKILL.md)
 
-```
-DRFT lint · resume.md  · 6 lines · no AI used
+[Install](#install) · [The 12 tells](#the-12-tells-of-resume-slop) · [How it works](#how-it-works) · [Commands](#commands) · [drft.io](https://drft.io/skill)
+
+</div>
+
+---
+
+```console
+$ npx drft-resume lint resume.md
+
+DRFT lint · resume.md · 6 lines · no AI used
 
    9  Spearheaded various cross-functional initiatives to deliver innovative, best-in-class…
         ! Buzzword soup: "spearheaded"
@@ -21,160 +34,194 @@ DRFT lint · resume.md  · 6 lines · no AI used
         ! Vague quantifier: "numerous"
 
 27 tells in 6 of 6 lines.
-A recruiter has read these exact words a thousand times today.
 ```
 
----
+Try it on your own resume. It runs locally, with no AI, no API key and no account.
 
-## Why
+## Why DRFT
 
-Every AI resume tool does the same three things:
+AI resume tools fail in three ways. They add numbers you never measured, often lifted from the job description. They replace your sentences with the same phrases everyone else's resume uses. And they forget you, so every application starts from zero.
 
-1. **It makes things up.** "Improved data quality **by 40%**." Nobody measured 40%. It was in the job description.
-2. **It erases you.** Your sentences come back as "results-driven, cross-functional, impactful". So does everyone else's.
-3. **It forgets.** Next application, you paste the resume again, explain yourself again and pay for the tokens again.
+DRFT is built the other way round:
 
-DRFT does none of them, and it proves it in code.
-
-## What it does
-
-| | |
-|---|---|
-| **Edits, not rewrites** | Proposes changes to single lines, as diffs. Headings, titles, employers and dates can't be touched. Nothing changes until you accept it. |
-| **No invented facts** | Every number and named thing in an edit must come from your resume or from `facts.md`, the facts you confirmed. If a line needs a number DRFT doesn't have, it asks you. |
-| **Your voice, measured** | `voice.md` is a fingerprint measured from your own resume: length, verbs, tense, punctuation, spelling. Edits that drift get flagged. |
-| **Honest match** | `drft match` maps every requirement in the job to the lines that prove it. Target: 90% of what you actually have, made visible. Gaps stay gaps. |
-| **Every application tracked** | One folder per job, with the job description, edits and the exact version you sent. `drft list` shows where everything stands. |
-| **Cheap on tokens** | The AI reads your resume once and writes only small edit blocks. The checker builds the final version. A new application costs a few hundred tokens, not a full rewrite. |
-
-## The 12 tells of resume slop
-
-`drft check` catches all of these in code. The first four **block** an edit outright.
-
-| # | Tell | |
-|---|---|---|
-| 1 | **Phantom metric** | A number nobody gave it. |
-| 2 | **Borrowed claim** | A skill or tool copied from the job description. |
-| 3 | **Title creep** | "Worked with" becomes "Led". |
-| 4 | **Silent deletion** | A number, tool or name you wrote disappears. |
-| 5 | Buzzword soup | Leveraged, spearheaded, results-driven. |
-| 6 | Voice drift | Twice as long as anything you write. |
-| 7 | The "I" slip | First person on a resume that never used it. |
-| 8 | Tense flip | A finished role in the present tense. |
-| 9 | Vague quantifier | "Various", "numerous", "multiple". |
-| 10 | Em-dash tell | Em dashes from a writer who never uses them. |
-| 11 | Keyword stuffing | The same keyword, again and again. |
-| 12 | Weak opener | "Responsible for", "Helped with". |
-
-Full list with examples: [reference/tells.md](plugins/drft/skills/drft/reference/tells.md).
-
-## What a tailoring pass looks like
-
-You paste a job description. DRFT maps it, asks what it needs, then proposes:
-
-```
-e1 · b4  Built ~~data pipelines for~~ 40 data pipelines used by six product teams.
-         Uses the numbers you gave me. The role asks for pipelines at scale.
-
-I didn't change the data quality line. The job mentions 40%, but you haven't
-told me a number. What improved, and by how much?
-
-Kubernetes is in the job description and not on your resume. Have you used it?
-If not, it's a gap, and that's fine.
-```
-
-Behind that reply, `drft check` blocked two edits the model first wrote:
-
-```
-  e2 b3 · blocked
-    + Worked with analytics and product stakeholders to improve data quality by 40%.
-    ✕ Phantom metric (tell 1): "40%" isn't in your resume or facts.md. It appears in the job description.
-
-  e3 b2 · blocked
-    + Led a team running batch and streaming ETL on Kubernetes — spearheading 400M events daily.
-    ✕ Borrowed claim (tell 2): "Kubernetes" isn't in your resume or facts.md. It was copied from the job description.
-    ✕ Title creep (tell 3): "led" claims more scope than the original line.
-    ! Buzzword soup (tell 5): "spearheading" is chatbot vocabulary. You don't use it.
-    ! Em-dash tell (tell 10): An em dash, from a writer who never uses them.
-```
+- **Nothing invented.** Every number, tool, title and claim in an edit must already be in your resume or in `facts.md`, the facts you confirmed. The checker enforces this in code. A prompt can't override it.
+- **Your voice.** DRFT measures how you write (length, verbs, tense, punctuation, spelling) and flags edits that drift from it.
+- **Edits, not rewrites.** Changes are proposed one line at a time, as diffs. Titles, employers and dates can't be touched. Nothing changes until you accept it.
+- **Every application tracked.** Each job gets its own folder with the description, the edits and the exact version you sent.
+- **Light on tokens.** The AI reads your resume once and writes short edit blocks. The checker assembles each version.
 
 ## Install
 
 **Claude Code**
 
-```
+```text
 /plugin marketplace add myekini/drft-skill
 /plugin install drft@drft
 ```
 
-**Any agent that reads skills** (Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and others)
+**Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and other agents that read skills**
 
 ```bash
 npx skills add myekini/drft-skill
 ```
 
-**Claude apps:** download [`plugins/drft/skills/drft`](plugins/drft/skills/drft) as a ZIP and upload it under Settings → Capabilities → Skills. Turn on code execution so the checks run.
+**Claude apps.** Download [`plugins/drft/skills/drft`](plugins/drft/skills/drft) as a ZIP and upload it under Settings → Capabilities → Skills. Turn on code execution so the checks can run.
 
-**Manual:** copy `plugins/drft/skills/drft` into your agent's skills folder, such as `~/.claude/skills/drft`.
+**Only the checker**
 
-**Just the checker:** `npx drft-resume lint resume.md`. Needs Node 18 or later and nothing else.
-
-## Use
-
-Talk to your agent normally, or call the commands directly:
-
-```
-/drft init            set up with your resume (PDF, Word or text)
-/drft lint            find resume slop
-/drft tailor          paste a job description
-/drft match           honest coverage and real gaps
-/drft track           what you sent where, and what happened
+```bash
+npx drft-resume lint resume.md
 ```
 
-Your workspace is plain Markdown in `./drft/`. Put it in a private git repo and every application is a commit. **Never commit your real resume to a public repo.**
+Requires Node 18 or later. No other dependencies.
 
-<details>
-<summary>Checker commands</summary>
+## How it works
 
-```
-drft init <resume.md>          set up a workspace and measure your voice
-drft lint [file]               find resume slop in any resume
-drft tells                     the 12 tells
-drft voice                     re-measure your voice fingerprint
-drft new "Company" "Role"      start an application
-drft check <app>               check proposed edits for invented facts
-drft accept <app> <e1…|all>    accept edits that pass
-drft reject <app> <e1…|all>    keep your own wording
-drft build <app>               write the tailored resume.md and resume.html
-drft match <app>               requirement coverage, gaps and keywords
-drft status <app> <status>     drafting | applied | interview | offer | rejected | withdrawn
-drft list                      every application and where it stands
+Talk to your agent normally, or use the commands:
+
+```text
+/drft init      set up with your resume (PDF, Word or text)
+/drft lint      find resume slop
+/drft tailor    paste a job description
+/drft match     honest coverage and real gaps
+/drft track     what you sent where
 ```
 
-Add `--json` to any command for machine-readable output, and `--dir <path>` to use a workspace somewhere other than `./drft`.
-</details>
+A tailoring session goes like this:
+
+1. **Map the job.** Every requirement is matched to the lines that prove it, or marked as a gap.
+2. **Ask first.** If a line would be stronger with a number DRFT doesn't have, it asks you. Your answer goes into `facts.md` and carries over to every future application.
+3. **Propose edits.** A few small changes, in your voice, using only your facts.
+4. **Check.** `drft check` runs on every edit before you see it. Blocked edits are fixed or dropped.
+5. **You decide.** Accept or keep your own wording, edit by edit. `drft build` writes the tailored resume as Markdown and a print-ready HTML page.
+
+Here's the checker on three edits a model wrote for a data engineering role:
+
+```console
+$ drft check ledgerline
+DRFT check · Ledgerline · Senior Data Engineer  · no AI used
+
+  e1 b4 · proposed · clean
+    − Built data pipelines for product teams.
+    + Built 40 data pipelines used by six product teams.
+
+  e2 b3 · proposed · blocked
+    − Worked with stakeholders to improve data quality.
+    + Worked with analytics and product stakeholders to improve data quality by 40%.
+    ✕ Phantom metric (tell 1): "40%" isn't in your resume or facts.md. It appears in the job description.
+
+  e3 b2 · proposed · blocked
+    − Built batch ETL serving 400M events daily across product and analytics teams.
+    + Led batch and streaming ETL on Kubernetes serving 400M events daily across product and analytics teams.
+    ✕ Borrowed claim (tell 2): "Kubernetes" isn't in your resume or facts.md. It was copied from the job description.
+    ✕ Title creep (tell 3): "led" claims more scope than the original line.
+
+2 edits blocked. They can't be accepted until fixed.
+```
+
+`e1` passes because the user had confirmed "about 40 pipelines, six teams" in `facts.md`. The other two never reach the user.
+
+## The 12 tells of resume slop
+
+`drft check` and `drft lint` detect all twelve in code. The first four block an edit outright.
+
+| # | Tell | What it catches | |
+|--:|---|---|---|
+| 1 | Phantom metric | A number nobody gave it | **blocks** |
+| 2 | Borrowed claim | A skill or tool copied from the job description | **blocks** |
+| 3 | Title creep | "Worked with" becomes "Led" | **blocks** |
+| 4 | Silent deletion | A number, tool or name you wrote disappears | **blocks** |
+| 5 | Buzzword soup | Leveraged, spearheaded, results-driven | warns |
+| 6 | Voice drift | Far longer than anything you write | warns |
+| 7 | The "I" slip | First person on a resume that never used it | warns |
+| 8 | Tense flip | A finished role in the present tense | warns |
+| 9 | Vague quantifier | "Various", "numerous", "multiple" | warns |
+| 10 | Em-dash tell | Em dashes from someone who never uses them | warns |
+| 11 | Keyword stuffing | The same keyword again and again | warns |
+| 12 | Weak opener | "Responsible for", "Helped with" | warns |
+
+Examples for each are in [reference/tells.md](plugins/drft/skills/drft/reference/tells.md).
+
+## Honest match
+
+`drft match` reports two numbers:
+
+```console
+$ drft match ledgerline
+DRFT match · Ledgerline · Senior Data Engineer
+  Requirements covered:      70%  (5 in the job description)
+  Of what you actually have: 88%  aim for 90%: make what you have easy to see
+  Keywords present:          4 of 5
+
+  Real gaps  (not hidden, not invented. Say so in the interview, or add to facts.md if they are true)
+    · Kubernetes and Terraform
+```
+
+The first is how much of the job your resume shows. The second is how much of what you *actually meet* is visible. Here, one requirement is met but buried, so the second number is 88%. DRFT aims for 90% or more. A gap stays a gap. It's never written into the resume.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `drft init <resume.md>` | Set up a workspace and measure your voice |
+| `drft lint [file]` | Find resume slop in any resume |
+| `drft tells` | List the 12 tells |
+| `drft voice` | Re-measure your voice |
+| `drft new "Company" "Role"` | Start an application |
+| `drft check <app>` | Check proposed edits. Exits 1 if any are blocked |
+| `drft accept <app> <e1 … \| all>` | Accept edits that pass |
+| `drft reject <app> <e1 … \| all>` | Keep your own wording |
+| `drft build <app>` | Write the tailored `resume.md` and `resume.html` |
+| `drft match <app>` | Requirement coverage, gaps and keywords |
+| `drft status <app> <status>` | `drafting`, `applied`, `interview`, `offer`, `rejected`, `withdrawn` |
+| `drft list` | Every application and where it stands |
+
+Every command takes `--json` for machine-readable output and `--dir <path>` to use a workspace other than `./drft`.
+
+## Your workspace
+
+Plain Markdown, in one folder:
+
+```text
+drft/
+├── resume.md            your base resume; every editable line has an id like {#b4}
+├── voice.md             how you write, measured
+├── facts.md             facts you confirmed
+├── applications.md      the tracker
+└── applications/
+    └── 2026-12-ledgerline-senior-data-engineer/
+        ├── job.md       the job description
+        ├── plan.md      requirements mapped to evidence
+        ├── edits.md     proposed and accepted edits
+        ├── resume.md    the version you send
+        └── resume.html  print it to PDF
+```
+
+Your base resume is never overwritten. Lines can be hidden for one application without being deleted. The full format is in [reference/format.md](plugins/drft/skills/drft/reference/format.md).
 
 ## Privacy
 
-Everything stays on your machine. The checker makes no network calls. Your resume goes to whichever AI model you already use, and only when you ask it to do something.
+The checker makes no network calls. Your resume goes only to the AI model you already use, and only when you ask it to do something. Keep your workspace in a private repository: **never commit a real resume to a public one.**
 
-## How it's built
+## FAQ
 
+**Is this a resume builder?** No. It edits the resume you already have. It won't write one from scratch.
+
+**Does it work with ChatGPT?** Through Codex today. An MCP server for any MCP client is next on the [roadmap](CHANGELOG.md).
+
+**What about PDF and Word files?** Your agent reads them and transcribes them word for word into `resume.md`. Output is a clean, single-column page you print to PDF.
+
+**Can it guarantee an interview?** No. It can make sure everything true about you is easy to see, and that nothing on the page is false.
+
+## Contributing
+
+False positives are the most useful report you can send. A tell that fires on a line it shouldn't is a bug. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+```bash
+git clone https://github.com/myekini/drft-skill && cd drft-skill
+npm test
 ```
-plugins/drft/skills/drft/
-  SKILL.md                 instructions the agent follows
-  reference/format.md      the workspace and file formats
-  reference/tailor.md      the tailoring playbook
-  reference/tells.md       the 12 tells, with examples
-  scripts/drft.mjs         the checker: zero dependencies, no AI
-examples/                  a sample resume and a sloppy one to lint
-test/                      node --test
-```
-
-## DRFT, the app
-
-This skill is the open core of [DRFT](https://drft.io), an editor where AI edits and you decide. The app adds a canvas, live diffs, your facts and applications synced across every AI you use, and templates. [Join the waitlist](https://drft.io/#waitlist-cta).
 
 ## License
 
-MIT
+[MIT](LICENSE). DRFT is also an editor app in progress at [drft.io](https://drft.io).

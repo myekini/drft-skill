@@ -3,12 +3,39 @@
   "version": "0.1.0",
   "description": "Find resume slop and tailor your resume without inventing facts. The zero-token checker behind the DRFT skill.",
   "type": "module",
-  "bin": { "drft": "plugins/drft/skills/drft/scripts/drft.mjs", "drft-resume": "plugins/drft/skills/drft/scripts/drft.mjs" },
-  "files": ["plugins/drft/skills/drft/", "README.md", "LICENSE"],
-  "engines": { "node": ">=18" },
-  "scripts": { "test": "node --test test/drft.test.mjs" },
-  "keywords": ["resume", "cv", "ats", "job-search", "ai-slop", "claude", "skill", "lint"],
+  "bin": {
+    "drft": "plugins/drft/skills/drft/scripts/drft.mjs",
+    "drft-resume": "plugins/drft/skills/drft/scripts/drft.mjs"
+  },
+  "files": [
+    "plugins/drft/skills/drft/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/drft.test.mjs"
+  },
+  "keywords": [
+    "resume",
+    "cv",
+    "ats",
+    "job-search",
+    "ai-slop",
+    "claude",
+    "skill",
+    "lint"
+  ],
   "homepage": "https://drft.io/skill",
-  "repository": { "type": "git", "url": "git+https://github.com/myekini/drft-skill.git" },
-  "license": "MIT"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/myekini/drft-skill.git"
+  },
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/myekini/drft-skill/issues"
+  }
 }
