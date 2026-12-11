@@ -12,6 +12,8 @@ Found by running DRFT on a real resume against a real job.
 - **A result copied from another line** of your resume warns as a moved fact instead of blocking as an invented number.
 - **Summaries are judged by sentence:** a paragraph is only a wall of text when a sentence is, and voice is compared sentence by sentence.
 - **Clearer `changes.md`:** moved lines show their final text, numbers inside words ("tier-1") aren't claims, results moved from elsewhere are counted rather than listed, interview prep covers only what's new, and each source is named once.
+- **Hyphenated words stay whole in the PDF,** so a parser never reads a line break as "spendcategorization".
+- **Overlapping roles** get a note in `changes.md`: true and common, but have a line ready.
 - **Re-mark reminder:** `drft fit` says when edits are newer than the plan and which weak rows they touched.
 
 ## 0.4.0 · 2026-12-11

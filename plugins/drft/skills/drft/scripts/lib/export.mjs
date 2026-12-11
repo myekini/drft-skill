@@ -140,9 +140,11 @@ const MARGIN = { side: 864, top: 576, bottom: 504 };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const inline = (s) =>
-  esc(s)
+  keepHyphens(esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>'));
+// Keep hyphenated words whole: a PDF line break at the hyphen reads as "spendcategorization" to a parser.
+const keepHyphens = (html) => html.split(/(<[^>]+>)/).map((p) => (p.startsWith('<') ? p : p.replace(/[^\s<>]*\w-\w[^\s<>]*/g, (m) => `<span class="nb">${m}</span>`))).join('');
 
 export function toHtml(markdown, { page } = {}) {
   const size = PAGE[pageFor(markdown, page)];
@@ -183,7 +185,7 @@ export function toHtml(markdown, { page } = {}) {
   .sep { padding: 0 0.45em; }
   h2 { color: #${NAVY}; font-size: 10pt; font-weight: 700; text-transform: uppercase; margin: 5pt 0 2pt; padding-bottom: 1pt; border-bottom: 0.75pt solid #${NAVY}; break-after: avoid; }
   .entry { display: flex; justify-content: space-between; gap: 12pt; margin: 3pt 0 0; break-after: avoid; }
-  .entry .date { white-space: nowrap; }
+  .entry .date, .nb { white-space: nowrap; }
   .sub { font-size: 9pt; font-style: italic; margin: 0; break-after: avoid; }
   ul { margin: 0; padding-left: 12.5pt; }
   li { margin: 0.5pt 0 0; padding-left: 0; }

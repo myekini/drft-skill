@@ -469,3 +469,20 @@ test('0.5: a result copied from another line is a moved fact, and a paragraph is
   const para = parseResume('## Summary\nData engineer with seven years of pipelines. Built batch ETL serving product teams across the company every single day. Cut warehouse costs by partitioning the largest tables in the warehouse for analysts. Led a team of four engineers through a platform rebuild. {#b1}\n');
   assert.ok(!lintResume(para, null).some((r) => r.findings.some((f) => f.tell === 'wall-of-text')));
 });
+
+test('0.5: the PDF keeps hyphenated words whole, and overlapping roles get a prep note', () => {
+  const html = toHtml('# A\n[linkedin.com/in/a-b](https://linkedin.com/in/a-b)\n## S\n- an LSTM spend-categorization model\n');
+  assert.match(html, /<span class="nb">spend-categorization<\/span>/);
+  assert.match(html, /href="https:\/\/linkedin.com\/in\/a-b">linkedin.com\/in\/a-b</);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
+  const run = (...a) => execFileSync(process.execPath, [cli, '--dir', dir, ...a], { encoding: 'utf8' });
+  const file = path.join(dir, 'two.md');
+  fs.writeFileSync(file, '# Sam Lee\nsam@example.com\n## Experience\n### Engineer | Mobi | Mar 2022 – Nov 2023\n- Built chatbots in Python.\n### Team Lead | Bincom | Mar 2022 – Aug 2023\n- Led a team of four engineers.\n### Analyst | Acme | Jan 2020 – Feb 2022\n- Built reports in SQL.\n');
+  run('init', file);
+  run('new', 'Ledgerline', 'Engineer');
+  const [slug] = fs.readdirSync(path.join(dir, 'applications'));
+  run('export', slug);
+  const changes = fs.readFileSync(path.join(dir, 'applications', slug, 'changes.md'), 'utf8');
+  assert.match(changes, /\*\*Engineer, Mobi\*\* and \*\*Team Lead, Bincom\*\* overlap/);
+  assert.doesNotMatch(changes, /Acme\*\* overlap|Acme\*\* and/);
+});

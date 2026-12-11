@@ -429,6 +429,35 @@ function newClaims(before, after) {
   return out;
 }
 
+// Roles whose dates overlap: true and common, but a recruiter may ask. "Mar 2022 – Nov 2023", "2021 – present".
+const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function monthOf(s, end) {
+  if (/present|current|now/i.test(s)) return new Date().getFullYear() * 12 + new Date().getMonth();
+  const m = s.match(/([a-z]{3})[a-z]*\.?\s+((?:19|20)\d{2})|((?:19|20)\d{2})/i);
+  if (!m) return null;
+  if (m[3]) return Number(m[3]) * 12 + (end ? 11 : 0);
+  const i = MON.indexOf(m[1].toLowerCase());
+  return Number(m[2]) * 12 + (i < 0 ? (end ? 11 : 0) : i);
+}
+function overlappingRoles(md) {
+  const roles = [];
+  for (const line of md.split('\n')) {
+    if (!/^###\s/.test(line)) continue;
+    const parts = line.replace(/^###\s+/, '').split('|').map((p) => p.trim());
+    const range = parts.at(-1).split(/\s+(?:–|—|-|to)\s+/i);
+    if (range.length !== 2) continue;
+    const start = monthOf(range[0], false);
+    const end = monthOf(range[1], true);
+    if (start != null && end != null) roles.push({ name: parts.slice(0, 2).join(', '), start, end });
+  }
+  const out = [];
+  for (let i = 0; i < roles.length; i++) for (let j = i + 1; j < roles.length; j++) {
+    const a = roles[i], b = roles[j];
+    if (a.start < b.end && b.start < a.end && Math.min(a.end, b.end) - Math.max(a.start, b.start) >= 2) out.push([a.name, b.name]);
+  }
+  return out;
+}
+
 const clip = (s, n = 90) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 function changeLog(app, ctx, results, { page, pages, fit }) {
   const facts = factSources(ctx.facts);
@@ -484,6 +513,7 @@ function changeLog(app, ctx, results, { page, pages, fit }) {
     if (ledger.length) lines.push('| Claim | Edit | Source |', '|---|---|---|', ...ledger);
     if (reused) lines.push('', `${reused} other number${reused === 1 ? '' : 's'} and name${reused === 1 ? '' : 's'} moved from elsewhere in your original resume.`);
   }
+  for (const [x, y] of overlappingRoles(render(ctx.resume))) prep.push(`- **${x}** and **${y}** overlap in time. That's fine and common; have one line ready on how you split your time.`);
   for (const r of ctx.plan.requirements.filter((x) => x.mark === ' ')) prep.push(`- The job asks for **${r.label}**, and your resume doesn't show it. Have an honest answer ready.`);
   for (const r of ctx.plan.requirements.filter((x) => x.mark === '?')) prep.push(`- Unclear: **${r.label}**${r.note ? ` (${r.note})` : ''}. Ask the recruiter rather than guess.`);
   if (prep.length) lines.push('', '## Be ready to talk about', '', ...prep);
