@@ -29,7 +29,16 @@
     "claude",
     "codex",
     "skill",
-    "lint"
+    "lint",
+    "resume-checker",
+    "resume-builder",
+    "ai-resume",
+    "ats-resume",
+    "claude-code",
+    "claude-skill",
+    "claude-code-plugin",
+    "agent-skills",
+    "career"
   ],
   "homepage": "https://usedrft.com/skill",
   "repository": {
