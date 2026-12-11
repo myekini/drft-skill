@@ -119,13 +119,15 @@ export function parsePlan(text) {
       continue;
     }
     if (section.startsWith('requirement')) {
-      const r = raw.match(/^\s*[-*]\s+\[( |x|X|~)\]\s+(.*)$/);
+      const r = raw.match(/^\s*[-*]\s+\[( |x|X|~|\?)\]\s+(.*)$/);
       if (!r) continue;
       const [label, evidence = ''] = r[2].split(/\s+(?:—|--|->)\s+/);
       requirements.push({
         mark: r[1].toLowerCase(),
         label: label.trim(),
-        ids: evidence.match(/\b[a-z]\d+\b/g) ?? [],
+        // Ids cite resume lines (b4), accepted new lines (e5) or confirmed facts (f2).
+        ids: evidence.match(/\b[bef]\d+\b/g) ?? [],
+        note: evidence.replace(/\b[bef]\d+\b,?/g, '').trim(),
       });
     } else if (section.startsWith('keyword')) {
       for (const k of raw.split(',')) if (k.trim() && !k.trim().startsWith('<')) keywords.push(k.trim());

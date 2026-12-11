@@ -18,6 +18,7 @@ drft/
       resume.html        printable page, rewritten with it
       <Name>-Resume.pdf  the PDF to send (needs Chrome, Edge, Chromium or Brave)
       <Name>-Resume.docx the Word file to send
+      changes.md         what changed, where each new claim comes from, what to be ready to explain
 ```
 
 ## resume.md
@@ -66,7 +67,7 @@ Paper is US Letter when the contact block names a US state or Canadian province,
 ## Importing a resume
 
 1. **Extract the text with a tool, not by reading it yourself**, and save it unchanged as `original.txt`: `pdftotext -layout resume.pdf original.txt`, or Python (`pypdf`, `python-docx`), or the person's pasted text as is. This is what the import is checked against.
-2. Transcribe it into the format above **word for word**. Don't fix typos, don't improve anything, don't reorder. If something is ambiguous, keep the original wording and ask.
+2. Transcribe it into the format above **word for word**. Don't fix typos, don't improve anything, don't reorder. If something is ambiguous, keep the original wording and ask. One exception: PDF text often loses the space before a date (`FreelanceNov 2025`, `Bank2019`). Write those apart in the right place (`### Cloud FinOps Analyst | Freelance | Nov 2025 – Present`). The import check knows this is a fix. `drft lint` flags any you missed as "Words run together".
 3. Save it as `resume.source.md` and run `drft init resume.source.md --source original.txt`. This writes `drft/resume.md` with ids, `source.txt`, `voice.md`, an empty `facts.md` and the tracker, then checks every number and name in `resume.md` against the original.
 4. If init reports anything **not in your original**, you changed something while transcribing. Fix `resume.source.md` and run init again. If it reports something **lost**, put it back, unless it's page furniture such as a page number.
 5. Show the person the line counts from `init` and ask them to confirm nothing is missing. Point out any line they may want to lock.
@@ -79,7 +80,10 @@ The only place new material can come from. One fact per line, with its source:
 ```markdown
 - f1: Built about 40 data pipelines at Northwind Payments, used by six product teams. (told DRFT, 2026-12-09)
 - f2: Cut data quality incidents by about 30% in 2023. (told DRFT, 2026-12-09)
+- f3: The platform served about 1.2 million transactions a month. (evidence: Q3 ops report, 2025)
 ```
+
+The note in brackets says where the fact came from. `(told DRFT, date)` means the person said it. `(evidence: what, date)` means you saw it in something they shared: a report, a pull request, a review, a dashboard. `changes.md` shows which is which, so nobody confuses "you said so" with "we checked".
 
 Only add a fact the person stated. Write it in their words. Facts carry over to every future application, so nobody has to explain themselves twice.
 
@@ -96,12 +100,15 @@ Statuses: `drafting`, `applied`, `interview`, `offer`, `rejected`, `withdrawn`.
 - [x] 5+ years building pipelines in Python and SQL — b1, b7
 - [~] Partner with analytics stakeholders — b3
 - [ ] Kubernetes — gap
+- [?] Experience at a top-tier company — the posting doesn't define it
 
 ## Keywords
 Spark, Kafka, Airflow, data quality
 ```
 
-`[x]` means met and visible. `[~]` means met but buried or weak. `[ ]` is a real gap. Every `[x]` and `[~]` must cite line ids, or the id of an accepted `add` edit (`e3`). `drft fit` checks that the ids exist and aren't hidden.
+`[x]` means met and visible. `[~]` means met but buried or weak. `[ ]` is a real gap. `[?]` means unclear: the posting is vague, or it depends on something nobody has confirmed (eligibility, a definition, a preference). Unclear rows are listed and never counted in the score.
+
+Every `[x]` and `[~]` must cite evidence: a line id (`b4`), an accepted `add` edit (`e3`), or a confirmed fact (`f2`). A requirement backed only by a fact is true but not on the page, so it counts half until a line shows it. `drft fit` checks that the ids exist and aren't hidden.
 
 ## edits.md
 

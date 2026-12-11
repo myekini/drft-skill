@@ -1,8 +1,16 @@
 # Changelog
 
-## 0.3.1 · 2026-12-11
+## 0.4.0 · 2026-12-11
 
-Files you can send, and commands you can find.
+Honest about what it knows, better at finding what you've forgotten, and finished files at the end.
+
+- **Honest fit.** `drft fit` leads with a requirement table: supported, buried or weak, gap, or **unclear** (`[?]`). Unclear requirements, like an undefined "top company" or unconfirmed eligibility, are listed and never counted. Requirements can cite confirmed facts (`f2`); one backed only by a fact counts half until a line shows it.
+- **`changes.md` for every job:** what changed, where each new number or name came from (your original, something you told DRFT, or a document you shared), and what to be ready to explain in the interview.
+- **Fact sources.** `(evidence: what, date)` marks a fact read from a document, next to `(told DRFT, date)`.
+- **Plain about what the check means.** It confirms claims trace to your sources, not that they're true. The output and the playbook say so.
+- **Import fixes.** "Words run together" flags PDF text like `FreelanceNov`, and writing them apart no longer trips the import check.
+- **Page count** on every PDF, with a warning past two pages.
+- **Playbook:** rate how specific the job post is, pick the story across the whole resume before line edits, an evidence interview for "I don't remember", and a full handover.
 
 - **PDF and Word files.** Accepting edits now writes `<Name>-Resume.pdf` and `<Name>-Resume.docx` for each job. The Word file is built with no dependencies. The PDF is printed by Chrome, Edge, Chromium or Brave if one is installed; otherwise open `resume.html` and print it. `--no-pdf` skips it.
 - **A layout that looks like a real resume.** Centered name, headline and clickable contact links; navy section headings over a rule; title and organisation with right-aligned dates; an italic line under a role; hanging bullets; bold skill labels. Calibri, one column, no tables. The page, the PDF and the Word file all use it. A4 or US Letter, chosen from your location, or set with `--page`.

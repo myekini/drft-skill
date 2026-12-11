@@ -54,21 +54,23 @@ node plugins/drft/skills/drft/scripts/drft.mjs help
 
 ## Fit scores
 
-DRFT reports two numbers so an actual gap is not confused with experience that is merely hard to find. Example output from the Ledgerline sample:
+`drft fit` leads with the requirement table, because a single percentage hides what matters. Example:
 
 ```text
-Requirements covered:      70%
-Of what you actually have: 88%
-Keywords present:          4 of 5
+  Payment reconciliation at scale       Supported              b9, f2
+  Cloud cost reporting                  Supported              b2
+  Kubernetes                            Gap                    gap
+  Experience at a top company           Unclear                the posting doesn't define "top"
 
-Real gaps
-  Kubernetes and Terraform
+  Of what you actually have, visible: 100%  ✓
+  Clear requirements covered:        67%  (3 clear, 1 unclear and not counted)
 ```
 
-- **Requirements covered:** how much of the job your resume visibly supports.
-- **Of what you actually have:** how much of the experience you meet is easy to see. DRFT aims for 90% or more here.
+- **Supported, buried or weak, gap, unclear.** Unclear means the posting is vague or depends on something unconfirmed, like country eligibility. Settle it with the recruiter; it is never counted.
+- **Of what you actually have, visible:** how much of the experience you meet is easy to see. DRFT aims for 90% or more.
+- **Clear requirements covered:** how much of the clearly stated job your resume shows.
 
-In this example, some relevant experience is buried. Kubernetes and Terraform remain a real gap. A requirement only counts fully when the cited lines support it. These are rule-based coverage measures, not predictions of an interview or an ATS ranking.
+A requirement only counts fully when a line on the page supports it. One backed only by something you told DRFT is true but not yet visible, so it counts half. These are rule-based measures, not predictions of an interview or an ATS ranking.
 
 The agent writes the requirement map; the checker validates its citations. Review that map as well as the score.
 
@@ -87,5 +89,7 @@ Standalone lint can spot writing and structure problems without knowing the job 
 **Can I use it in a regular ChatGPT chat?** This repository supports Claude and Codex. Other agents that read skills may work, but only Claude and Codex are tested. The Claude app needs code execution enabled for automatic checks.
 
 **Where does my resume go?** The checker itself runs locally and makes no network calls. Tailoring uses your chosen agent and model, whose privacy settings apply. The browser checker uploads nothing. Keep your local workspace private.
+
+**Does a clean check mean everything is true?** No. It means every number and name traces to your original resume or to facts you confirmed. If your original says something untrue, the check can't know. `changes.md` shows where each new claim came from.
 
 **Does a clean check guarantee an interview?** No. Rules can miss a reworded claim and can produce false positives. Review every change and every fact. [Report a false positive](https://github.com/myekini/drft-skill/issues/new?template=false-positive.yml) with anonymised text.

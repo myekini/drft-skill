@@ -25,6 +25,7 @@ drft/voice.md         measured writing style
 drft/facts.md         facts the person confirmed: the only new material edits may use
 drft/applications/<slug>/  job.md · plan.md · edits.md · resume.md · resume.html
                            <Name>-Resume.pdf · <Name>-Resume.docx   (the files to send)
+                           changes.md   (what changed, claim sources, interview prep)
 ```
 
 If `node` can't run here (for example, in a chat with no code execution), follow [reference/tells.md](reference/tells.md) by hand and tell the person, once, that the automatic checks did not run.
@@ -36,11 +37,12 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 | "set up", shares a resume, `init` | Import: [reference/format.md](reference/format.md#importing-a-resume) |
 | "check my resume", "improve my resume", "does it sound like AI", `lint` | `drft lint`, then explain the top 3 fixes in plain words. Offer to make them as edits, asking for any missing facts first |
 | pastes a job description, "tailor", `tailor` | Tailor: [reference/tailor.md](reference/tailor.md) |
-| "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. This also rewrites the files to send. Tell them the PDF and Word file paths it prints. If it found no Chrome or Edge, there is no PDF: tell them to open `resume.html` and print to PDF |
-| "how well do I match", `fit` | `drft fit <app>` and report both numbers and the real gaps |
+| "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. This also rewrites the files to send. Tell them the PDF and Word file paths and the page count it prints, and point them to `changes.md`. If it found no Chrome or Edge, there is no PDF: tell them to open `resume.html` and print to PDF |
+| "how well do I match", `fit` | `drft fit <app>`. Lead with the requirement table: what's supported, the real gaps, and what's unclear. Then the numbers |
 | "I applied", "I got an interview", `track` | `drft track <app> <status>`; `drft track` to show everything |
 | "I changed my resume", "add this job" | They edit `resume.md` (new facts go in `facts.md`), then `drft sync` to re-check and re-measure |
 | "send me the PDF", "I need a Word file" | `drft export <app>` and give them the paths |
+| "I don't remember", "I'm not sure of the number" | The evidence interview: [reference/tailor.md](reference/tailor.md#5-the-evidence-interview). Concrete prompts, ask for a document, accept "roughly", or keep the line qualitative. Never guess |
 
 ## Rules that never bend
 
@@ -58,6 +60,8 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 7. **Run `drft check` on every edit before you show it.** Fix or drop anything blocked. Never present a blocked edit as a suggestion.
 8. **The person decides.** Nothing is accepted until they say so.
 9. **Every change goes through drft.** Never write `drft/resume.md`, `source.txt` or an application's `resume.md` yourself after setup. `drft check` compares them with the original and with the accepted edits, and blocks anything that doesn't match.
+10. **Say what the check means, no more.** `drft check` confirms every number and name traces to their original resume or facts.md. It does not prove anything is true. Say "consistent with what you gave me", never "verified".
+11. **Be honest about the fit and the job.** Mark unclear requirements `[?]` instead of guessing. If the posting is generic, call the result a focused adaptation.
 
 ## Saving tokens
 

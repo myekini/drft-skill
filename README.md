@@ -76,8 +76,17 @@ This example uses the [Alex Morgan sample](examples/alex-morgan.md). The confirm
 - **Stronger lines.** Replace vague duties with specific work and results, using your vocabulary. If a fact is missing, DRFT asks.
 - **The right order.** Move the line most relevant to the job to the top of its role. Hide what does not help this application.
 - **More of your experience.** Add a new bullet from a fact you confirmed, with a citation back to that fact. Your original resume stays unchanged.
+- **Help remembering.** Can't recall a number? DRFT asks concrete questions, reads a review or pull request you share, and keeps the line in words rather than guess.
 
-Every proposed change is checked in code before you decide. Job requirements you do not meet stay visible as gaps.
+Every proposed change is checked in code before you decide.
+
+## What you get for each job
+
+- **A PDF and a Word file**, one clean column, with the page count.
+- **An honest fit table.** Each requirement is supported, buried, a real gap, or unclear. Unclear ones ("top company", eligibility) are listed, never counted.
+- **`changes.md`**: what changed, where each new number or name came from (your original resume, something you told DRFT, or a document you shared), and what an interviewer may ask about it.
+
+The check confirms that every claim traces to what you gave it. It can't confirm that what you gave it is true. That part is yours.
 
 ## Try the checker
 

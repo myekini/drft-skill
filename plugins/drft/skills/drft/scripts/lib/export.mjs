@@ -328,3 +328,13 @@ export function fileStem(markdown) {
   const words = name.normalize('NFKD').replace(/[^\p{L}\p{N}\s-]/gu, '').trim().split(/\s+/).filter(Boolean).slice(0, 4);
   return words.length ? `${words.join('-')}-Resume` : 'Resume';
 }
+
+// Pages in a PDF Chrome printed: count page objects, not the page tree.
+export function pageCount(pdfFile) {
+  try {
+    const text = fs.readFileSync(pdfFile).toString('latin1');
+    return (text.match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length || null;
+  } catch {
+    return null;
+  }
+}

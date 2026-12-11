@@ -90,3 +90,4 @@ These aren't signs of AI. They're the things a good resume reviewer would point 
 - **Repeated opener.** Two bullets in the same role start with the same word. Vary the verb, using words the person would use.
 - **Too many bullets.** More than five in one role. Keep the strongest 3 to 5 for this job and hide the rest.
 - **Street address.** A full street address in the contact block. City and country are enough.
+- **Words run together.** Text from a PDF with the space lost before a date, like `FreelanceNov` or `Bank2019`. When importing, write them apart (`Freelance | Nov 2025`); the import check knows this is a fix, not a change.

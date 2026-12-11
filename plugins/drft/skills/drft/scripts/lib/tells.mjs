@@ -32,6 +32,7 @@ export const TELLS = {
   'repeated-opener': { n: 0, name: 'Repeated opener', block: false, short: 'Two bullets in one role start with the same word.' },
   'long-role': { n: 0, name: 'Too many bullets', block: false, short: 'More than five bullets in one role. Recruiters skim.' },
   'street-address': { n: 0, name: 'Street address', block: false, short: 'A full street address. City and country are enough.' },
+  'glued-words': { n: 0, name: 'Words run together', block: false, short: 'Text from a PDF with two words stuck together, like "FreelanceNov".' },
 };
 
 export const BUZZWORDS = [
@@ -233,6 +234,16 @@ export function lintResume(resume, voice) {
     }, []);
 }
 
+// "FreelanceNov", "EarnipayFeb", "Bank2019": a PDF dropped the space or tab before a date.
+const MONTHS = 'Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December|Present|Current';
+const GLUED = new RegExp(`\\b([A-Za-z]*[a-z])((?:${MONTHS})\\b|(?:19|20)\\d{2}\\b)`);
+export function gluedWords(text) {
+  const m = String(text).match(GLUED);
+  return m ? { found: m[0], first: m[1], second: m[2] } : null;
+}
+// The same text with those joins split, for comparing an import with its source.
+export const unglue = (text) => String(text).replace(new RegExp(GLUED.source, 'g'), '$1 $2').replace(/([a-z])([A-Z])/g, '$1 $2');
+
 const STREET = /\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){0,4}(street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|terrace|crescent|close)\b\.?/i;
 
 // Checks across a role or the header, from common recruiter and coach advice.
@@ -240,6 +251,8 @@ function structureFindings(resume) {
   const out = [];
   const roles = new Map();
   for (const line of resume.lines) {
+    const glued = line.kind !== 'blank' && gluedWords(line.text);
+    if (glued) out.push({ line, findings: [finding('glued-words', `"${glued.found}" looks like "${glued.first}" and "${glued.second}" run together`)] });
     if (line.kind === 'header' && STREET.test(line.text)) out.push({ line, findings: [finding('street-address', 'a full street address. City and country are enough')] });
     if (line.kind !== 'bullet' || !line.entry || !RESULT_SECTIONS.test(line.section ?? '')) continue;
     const key = `${line.section}\u0000${line.entry}`;
@@ -262,6 +275,9 @@ function structureFindings(resume) {
 // source is the raw text extracted from the PDF or Word file.
 export function checkImport(resumeText, source, facts = '') {
   const out = [];
+  // A PDF often glues words ("FreelanceNov"). Writing them apart in resume.md is a fix, not a change.
+  const loose = unglue(source);
+  const inSource = (term) => hasTerm(source, term) || hasTerm(loose, term);
   const srcNums = numbers(source);
   const factNums = numbers(facts);
   const resNums = numbers(resumeText);
@@ -271,12 +287,12 @@ export function checkImport(resumeText, source, facts = '') {
   for (const [lower, term] of terms(resumeText)) {
     if (seen.has(lower)) continue;
     seen.add(lower);
-    if (!hasTerm(source, term) && !hasTerm(facts, term)) out.push(finding('unfaithful-import', `"${term}" is in resume.md but not in your original. If it's true, add it to facts.md.`));
+    if (!inSource(term) && !hasTerm(facts, term)) out.push(finding('unfaithful-import', `"${term}" is in resume.md but not in your original. If it's true, add it to facts.md.`));
   }
   for (const [lower, term] of terms(source)) {
     if (seen.has(`-${lower}`)) continue;
     seen.add(`-${lower}`);
-    if (!hasTerm(resumeText, term)) out.push(finding('lost-on-import', `"${term}" is in your original but not in resume.md.`));
+    if (!hasTerm(resumeText, term) && !unglue(term).split(' ').every((p) => hasTerm(resumeText, p))) out.push(finding('lost-on-import', `"${term}" is in your original but not in resume.md.`));
   }
   return out;
 }

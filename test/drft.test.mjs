@@ -360,3 +360,39 @@ test('the layout reads a resume the way a recruiter scans it', () => {
   assert.equal(pageFor('# A\nAustin, TX\n## X'), 'letter');
   assert.equal(pageFor(md, 'letter'), 'letter');
 });
+
+test('glued words from a PDF are flagged, and fixing them is not an import change', async () => {
+  const { checkImport, gluedWords } = await import('../plugins/drft/skills/drft/scripts/lib/tells.mjs');
+  assert.equal(gluedWords('Cloud FinOps Analyst | FreelanceNov 2025').found, 'FreelanceNov');
+  assert.equal(gluedWords('WAYA Bank2019').found, 'Bank2019');
+  assert.equal(gluedWords('Built QuickSight dashboards in PostgreSQL'), null);
+  assert.deepEqual(checkImport('### Analyst | Freelance | Nov 2025 – Present\n- Built QuickSight dashboards.', 'Analyst | FreelanceNov 2025 – Present\nBuilt QuickSight dashboards.'), []);
+  const resume = parseResume('## Experience\n### Analyst | FreelanceNov 2025\n- Built dashboards for finance.\n');
+  assert.ok(lintResume(resume, null).some((r) => r.findings.some((f) => f.tell === 'glued-words')));
+});
+
+test('fit: unclear requirements are listed, not counted; facts can be cited; changes.md explains the version', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
+  const run = (...a) => execFileSync(process.execPath, [cli, '--dir', dir, ...a], { encoding: 'utf8' });
+  run('init', path.join(root, 'examples/alex-morgan.md'));
+  fs.writeFileSync(path.join(dir, 'facts.md'), '- f1: Built about 40 data pipelines, used by six product teams. (evidence: team wiki, 2025)\n');
+  run('new', 'Ledgerline', 'Senior Data Engineer');
+  const [slug] = fs.readdirSync(path.join(dir, 'applications'));
+  const folder = path.join(dir, 'applications', slug);
+  fs.writeFileSync(path.join(folder, 'plan.md'), '## Requirements\n- [x] Pipelines at scale — b4, f1\n- [ ] Kubernetes — gap\n- [?] Top-tier company experience — not defined\n## Keywords\nSpark\n');
+  fs.writeFileSync(path.join(folder, 'edits.md'), '## e1 · b4 · proposed\nbefore: Built data pipelines for product teams.\nafter: Built 40 data pipelines used by six product teams.\nwhy: scale\nfacts: f1\n');
+  assert.match(run('check', slug), /Consistent with your sources[\s\S]*not truth/);
+  run('accept', slug, 'all');
+  const fit = JSON.parse(run('fit', slug, '--json'));
+  assert.equal(fit.clear, 2);
+  assert.equal(fit.coverage, 50);
+  assert.deepEqual(fit.unclear, [{ requirement: 'Top-tier company experience', note: 'not defined' }]);
+  assert.equal(fit.requirements[0].status, 'Supported');
+  assert.deepEqual(fit.problems, []);
+  const changes = fs.readFileSync(path.join(folder, 'changes.md'), 'utf8');
+  assert.match(changes, /e1 · reworded:\*\* Built 40 data pipelines/);
+  assert.match(changes, /\| 40 \| e1 \| f1, backed by evidence \|/);
+  assert.match(changes, /Where does "40" come from/);
+  assert.match(changes, /Kubernetes\*\*, and your resume doesn't show it/);
+  assert.match(changes, /Unclear: \*\*Top-tier company experience\*\*/);
+});
