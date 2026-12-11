@@ -84,6 +84,9 @@ function runs(text, base = '') {
   return out.join('');
 }
 const para = (style, body) => `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr>${body}</w:p>`;
+// The list numbering goes on the paragraph itself, not only the style: Word, Google Docs and
+// resume parsers all read it from there.
+const bullet = (body) => `<w:p><w:pPr><w:pStyle w:val="Bullet"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>${body}</w:p>`;
 
 // Letter page, 0.6in side margins: the right tab sits at the text edge.
 const TAB_RIGHT = 12240 - 2 * 864;
@@ -104,7 +107,7 @@ export function toDocx(markdown) {
       const parts = t.slice(4).split(/\s+\|\s+/);
       const date = parts.length > 1 ? parts.pop() : '';
       body.push(para('Entry', runs(parts.join(' · ')) + (date ? `<w:r><w:tab/></w:r>${runs(date, '<w:b w:val="0"/>')}` : '')));
-    } else if (/^[-*•]\s+/.test(t)) body.push(para('Bullet', runs(t.replace(/^[-*•]\s+/, ''))));
+    } else if (/^[-*•]\s+/.test(t)) body.push(bullet(runs(t.replace(/^[-*•]\s+/, ''))));
     else body.push(para(afterName ? 'Contact' : 'Normal', runs(t)));
     afterName = false;
   }
