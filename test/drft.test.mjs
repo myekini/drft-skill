@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { numbers, terms } from '../plugins/drft/skills/drft/scripts/lib/text.mjs';
-import { assignIds, parseResume, render, toHtml } from '../plugins/drft/skills/drft/scripts/lib/resume.mjs';
-import { fileStem, findBrowser, toPdf } from '../plugins/drft/skills/drft/scripts/lib/export.mjs';
+import { assignIds, parseResume, render } from '../plugins/drft/skills/drft/scripts/lib/resume.mjs';
+import { fileStem, findBrowser, layout, pageFor, toHtml, toPdf } from '../plugins/drft/skills/drft/scripts/lib/export.mjs';
 import { checkEdit, checkStuffing, lintResume } from '../plugins/drft/skills/drft/scripts/lib/tells.mjs';
 import { measureVoice } from '../plugins/drft/skills/drft/scripts/lib/voice.mjs';
 import { parseEdits, parsePlan, setEditStatus } from '../plugins/drft/skills/drft/scripts/lib/workspace.mjs';
@@ -170,6 +170,7 @@ test('end to end: init, new, check, accept, match, track', () => {
   assert.match(built, /Built 40 data pipelines used by six product teams\./);
   assert.doesNotMatch(built, /by 40%/);
   assert.match(fs.readFileSync(path.join(folder, 'resume.html'), 'utf8'), /<li>Built 40 data pipelines/);
+  assert.match(fs.readFileSync(path.join(folder, 'resume.html'), 'utf8'), /size: letter/); // San Francisco, CA
   assert.match(fs.readFileSync(path.join(dir, 'resume.md'), 'utf8'), /Built data pipelines for product teams\. \{#b4\}/);
 
   // and the Word file to send, named after the person.
@@ -340,4 +341,22 @@ test('file names come from the name heading', () => {
   assert.equal(fileStem('# Alex Morgan\n'), 'Alex-Morgan-Resume');
   assert.equal(fileStem('# José Núñez-Ruiz\n'), 'Jose-Nunez-Ruiz-Resume');
   assert.equal(fileStem('no heading'), 'Resume');
+});
+
+test('the layout reads a resume the way a recruiter scans it', () => {
+  const md = [
+    '# Sam Lee', 'Data Engineer · Payments', 'sam@example.com · linkedin.com/in/samlee · Lagos', '',
+    '## Experience', '### Data Engineer | Paybank | Oct 2024 – Present', 'Remote', '- Built reconciliation across 33 providers.', '- Designed ETL/ELT: Airflow batch plus Kafka.', '',
+    '## Technical Skills', 'Data engineering: Python, SQL, Spark', '- Cloud: AWS, GCP',
+  ].join('\n');
+  const b = layout(md);
+  assert.deepEqual(b.map((x) => x.type), ['name', 'tagline', 'contact', 'section', 'entry', 'sub', 'bullet', 'bullet', 'section', 'para', 'bullet']);
+  assert.deepEqual(b[2].items.map((i) => i.href), ['mailto:sam@example.com', 'https://linkedin.com/in/samlee', null]);
+  assert.deepEqual(b[4], { type: 'entry', title: 'Data Engineer', org: 'Paybank', date: 'Oct 2024 – Present' });
+  assert.equal(b[7].label, null); // a colon inside an experience bullet is not a label
+  assert.equal(b[9].label, 'Data engineering');
+  assert.equal(b[10].label, 'Cloud');
+  assert.equal(pageFor(md), 'a4');
+  assert.equal(pageFor('# A\nAustin, TX\n## X'), 'letter');
+  assert.equal(pageFor(md, 'letter'), 'letter');
 });

@@ -5,6 +5,7 @@
 Files you can send, and commands you can find.
 
 - **PDF and Word files.** Accepting edits now writes `<Name>-Resume.pdf` and `<Name>-Resume.docx` for each job. The Word file is built with no dependencies. The PDF is printed by Chrome, Edge, Chromium or Brave if one is installed; otherwise open `resume.html` and print it. `--no-pdf` skips it.
+- **A layout that looks like a real resume.** Centered name, headline and clickable contact links; navy section headings over a rule; title and organisation with right-aligned dates; an italic line under a role; hanging bullets; bold skill labels. Calibri, one column, no tables. The page, the PDF and the Word file all use it. A4 or US Letter, chosen from your location, or set with `--page`.
 - **Claude Code commands:** `/drft:setup`, `/drft:tailor`, `/drft:status`.
 - **Clearer names.** `drft sync` re-checks after you edit your resume yourself (was `drft init` with no file). `drft fit` reports coverage and gaps (was `drft match`). `drft export` rewrites the files to send. The old names still work.
 - `drft accept` ends with the files to send and the next step.

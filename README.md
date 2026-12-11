@@ -17,7 +17,7 @@
 
 **A free resume skill for Claude Code and Codex.** Bring your resume and a job description. DRFT strengthens your lines, puts the most relevant experience first, and adds only facts you confirm. It keeps your voice. You choose every change.
 
-Your original stays intact. Each job gets its own tailored resume as a PDF and a Word file, ready to send.
+Your original stays intact. Each job gets its own tailored resume as a clean, one-column PDF and Word file, ready to send.
 
 ## Install
 

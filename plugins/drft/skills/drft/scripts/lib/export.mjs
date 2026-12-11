@@ -67,80 +67,209 @@ function zip(files) {
   return Buffer.concat([...locals, ...central, end]);
 }
 
+// ---------- one layout for the page, the PDF and the Word file ----------
+//
+// Centered name, title and contact links; uppercase section headings over a rule;
+// "Title | Organisation" with the dates right-aligned; an italic line under a role;
+// hanging bullets; bold labels on "Label: items" lines. Calibri 9.5pt, navy accents.
+
+const NAVY = '1F2A44';
+const LINK = '1F4E8C';
+const US = /\b(USA|U\.S\.|United States|Canada|AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|ON|BC|AB|QC)\b/;
+const DATE = /\b(19|20)\d{2}\b|present|current|now/i;
+
+const urlish = (s) => /@|https?:\/\/|www\.|\b[\w-]+\.(com|io|dev|org|net|me|co|ai|app|uk|ng)\b/i.test(s);
+function hrefFor(item) {
+  const md = item.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+  if (md) return { text: md[1], href: md[2] };
+  if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(item)) return { text: item, href: `mailto:${item}` };
+  if (urlish(item) && !/\s/.test(item)) return { text: item, href: /^https?:\/\//.test(item) ? item : `https://${item}` };
+  return { text: item, href: null };
+}
+
+// Markdown (as rendered by drft) → blocks.
+export function layout(markdown) {
+  const blocks = [];
+  let inHeader = false;
+  let section = '';
+  let afterEntry = false;
+  for (const line of markdown.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    if (t.startsWith('# ')) { blocks.push({ type: 'name', text: t.slice(2) }); inHeader = true; continue; }
+    if (t.startsWith('## ')) { inHeader = false; section = t.slice(3); afterEntry = false; blocks.push({ type: 'section', text: section }); continue; }
+    if (inHeader) {
+      // A plain line with no links, digits or commas is a title; anything else is contact details.
+      const tagline = !urlish(t) && !/\d|,/.test(t) && !blocks.some((b) => b.type === 'contact');
+      blocks.push(tagline ? { type: 'tagline', text: t } : { type: 'contact', items: t.split(/\s+[·|•]\s+/).map(hrefFor) });
+      continue;
+    }
+    if (t.startsWith('### ')) {
+      const parts = t.slice(4).split(/\s+\|\s+/);
+      const date = parts.length > 1 && DATE.test(parts[parts.length - 1]) ? parts.pop() : '';
+      blocks.push({ type: 'entry', title: parts[0], org: parts.slice(1).join(' | '), date });
+      afterEntry = true;
+      continue;
+    }
+    const isBullet = /^[-*•]\s+/.test(t);
+    const text = t.replace(/^[-*•]\s+/, '');
+    if (!isBullet && afterEntry && text.length <= 100) { blocks.push({ type: 'sub', text }); afterEntry = false; continue; }
+    afterEntry = false;
+    const m = text.match(/^([^:]{2,40}):\s+(\S.*)$/);
+    const labelled = m && m[1].split(/\s+/).length <= 4 && (!isBullet || /skill|tool|technolog|language|certif/i.test(section));
+    blocks.push({ type: isBullet ? 'bullet' : 'para', text: labelled ? m[2] : text, label: labelled ? m[1] : null });
+  }
+  return blocks;
+}
+
+// A4 unless the contact block points to the US or Canada.
+export function pageFor(markdown, choice) {
+  if (choice === 'a4' || choice === 'letter') return choice;
+  const header = markdown.split(/\n##\s/)[0];
+  return US.test(header) ? 'letter' : 'a4';
+}
+
+const PAGE = {
+  a4: { css: 'A4', w: 11906, h: 16838 },
+  letter: { css: 'letter', w: 12240, h: 15840 },
+};
+// Margins: 0.6in sides, 0.4in top, 0.35in bottom.
+const MARGIN = { side: 864, top: 576, bottom: 504 };
+
+// ---------- the page (and the PDF printed from it) ----------
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const inline = (s) =>
+  esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
+
+export function toHtml(markdown, { page } = {}) {
+  const size = PAGE[pageFor(markdown, page)];
+  const body = [];
+  let list = false;
+  let name = 'Resume';
+  const close = () => { if (list) body.push('</ul>'); list = false; };
+  for (const b of layout(markdown)) {
+    if (b.type !== 'bullet') close();
+    if (b.type === 'name') { name = b.text; body.push(`<h1>${inline(b.text)}</h1>`); }
+    else if (b.type === 'tagline') body.push(`<p class="tagline">${inline(b.text)}</p>`);
+    else if (b.type === 'contact') body.push(`<p class="contact">${b.items.map((i) => (i.href ? `<a href="${esc(i.href)}">${esc(i.text)}</a>` : inline(i.text))).join('<span class="sep">|</span>')}</p>`);
+    else if (b.type === 'section') body.push(`<h2>${inline(b.text)}</h2>`);
+    else if (b.type === 'entry') body.push(`<div class="entry"><span><strong>${inline(b.title)}</strong>${b.org ? `<span class="sep">|</span>${inline(b.org)}` : ''}</span>${b.date ? `<strong class="date">${inline(b.date)}</strong>` : ''}</div>`);
+    else if (b.type === 'sub') body.push(`<p class="sub">${inline(b.text)}</p>`);
+    else {
+      const content = `${b.label ? `<strong>${inline(b.label)}:</strong> ` : ''}${inline(b.text)}`;
+      if (b.type === 'bullet') { if (!list) body.push('<ul>'); list = true; body.push(`<li>${content}</li>`); }
+      else body.push(`<p>${content}</p>`);
+    }
+  }
+  close();
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(name.replace(/\*\*/g, ''))} - Resume</title>
+<style>
+  @page { size: ${size.css}; margin: 0.4in 0.6in 0.35in; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: ${size.css === 'A4' ? '7.07in' : '7.3in'}; padding: 0.4in 0; color: #000; background: #fff;
+         font: 9.5pt/1.22 Calibri, Carlito, "Segoe UI", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { color: #${NAVY}; font-size: 18pt; font-weight: 700; text-align: center; margin: 0; line-height: 1.15; }
+  .tagline { font-size: 10.5pt; font-weight: 700; text-align: center; margin: 0 0 1pt; }
+  .contact { text-align: center; margin: 0 0 1pt; }
+  .contact a { color: #${LINK}; text-decoration: underline; }
+  .sep { padding: 0 0.45em; }
+  h2 { color: #${NAVY}; font-size: 10pt; font-weight: 700; text-transform: uppercase; margin: 5pt 0 2pt; padding-bottom: 1pt; border-bottom: 0.75pt solid #${NAVY}; break-after: avoid; }
+  .entry { display: flex; justify-content: space-between; gap: 12pt; margin: 3pt 0 0; break-after: avoid; }
+  .entry .date { white-space: nowrap; }
+  .sub { font-size: 9pt; font-style: italic; margin: 0; break-after: avoid; }
+  ul { margin: 0; padding-left: 12.5pt; }
+  li { margin: 0.5pt 0 0; padding-left: 0; }
+  li::marker { content: "•  "; }
+  p { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  @media print { body { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+${body.join('\n')}
+</body>
+</html>
+`;
+}
+
 // ---------- Word ----------
 
-const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const x = esc;
 
 // **bold** and [text](url) become runs; links keep their text.
-function runs(text, base = '') {
+function runs(text, rPr = '') {
   const out = [];
   const plain = String(text).replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1');
   for (const part of plain.split(/(\*\*.+?\*\*)/g)) {
     if (!part) continue;
     const strong = /^\*\*.+\*\*$/.test(part);
     const t = strong ? part.slice(2, -2) : part;
-    out.push(`<w:r><w:rPr>${base}${strong ? '<w:b/>' : ''}</w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`);
+    out.push(`<w:r><w:rPr>${rPr}${strong ? '<w:b/>' : ''}</w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`);
   }
   return out.join('');
 }
-const para = (style, body) => `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr>${body}</w:p>`;
-// The list numbering goes on the paragraph itself, not only the style: Word, Google Docs and
-// resume parsers all read it from there.
-const bullet = (body) => `<w:p><w:pPr><w:pStyle w:val="Bullet"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>${body}</w:p>`;
+const p = (pPr, body) => `<w:p><w:pPr>${pPr}</w:pPr>${body}</w:p>`;
 
-// Letter page, 0.6in side margins: the right tab sits at the text edge.
-const TAB_RIGHT = 12240 - 2 * 864;
-
-export function toDocx(markdown) {
+export function toDocx(markdown, { page } = {}) {
+  const size = PAGE[pageFor(markdown, page)];
+  const tab = size.w - 2 * MARGIN.side;
+  const links = [];
   const body = [];
-  let afterName = false;
-  for (const line of markdown.split('\n')) {
-    const t = line.trim();
-    if (!t) continue;
-    if (t.startsWith('# ')) {
-      body.push(para('Name', runs(t.slice(2))));
-      afterName = true;
-      continue;
+  for (const b of layout(markdown)) {
+    if (b.type === 'name') body.push(p('<w:jc w:val="center"/><w:spacing w:after="0"/>', runs(b.text, `<w:b/><w:color w:val="${NAVY}"/><w:sz w:val="36"/><w:szCs w:val="36"/>`)));
+    else if (b.type === 'tagline') body.push(p('<w:jc w:val="center"/><w:spacing w:after="20"/>', runs(b.text, '<w:b/><w:sz w:val="21"/><w:szCs w:val="21"/>')));
+    else if (b.type === 'contact') {
+      const parts = b.items.map((i) => {
+        if (!i.href) return runs(i.text);
+        links.push(i.href);
+        return `<w:hyperlink r:id="rIdL${links.length}"><w:r><w:rPr><w:color w:val="${LINK}"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${x(i.text)}</w:t></w:r></w:hyperlink>`;
+      });
+      body.push(p('<w:jc w:val="center"/><w:spacing w:after="20"/>', parts.join(runs('  |  '))));
+    } else if (b.type === 'section') body.push(p(`<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="${NAVY}"/></w:pBdr><w:spacing w:before="100" w:after="40"/>`, runs(b.text.toUpperCase(), `<w:b/><w:color w:val="${NAVY}"/><w:sz w:val="20"/><w:szCs w:val="20"/>`)));
+    else if (b.type === 'entry') body.push(p(`<w:keepNext/><w:tabs><w:tab w:val="right" w:pos="${tab}"/></w:tabs><w:spacing w:before="60"/>`, runs(b.title, '<w:b/>') + (b.org ? runs(`  |  ${b.org}`) : '') + (b.date ? `<w:r><w:rPr><w:b/></w:rPr><w:tab/></w:r>${runs(b.date, '<w:b/>')}` : '')));
+    else if (b.type === 'sub') body.push(p('<w:keepNext/>', runs(b.text, '<w:i/><w:sz w:val="18"/><w:szCs w:val="18"/>')));
+    else {
+      const content = (b.label ? runs(`${b.label}: `, '<w:b/>') : '') + runs(b.text);
+      // List numbering on the paragraph itself: Word, Google Docs and resume parsers read it there.
+      if (b.type === 'bullet') body.push(p('<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:before="10"/><w:ind w:left="259" w:hanging="202"/>', content));
+      else body.push(p('', content));
     }
-    if (t.startsWith('## ')) body.push(para('SectionHeading', runs(t.slice(3))));
-    else if (t.startsWith('### ')) {
-      const parts = t.slice(4).split(/\s+\|\s+/);
-      const date = parts.length > 1 ? parts.pop() : '';
-      body.push(para('Entry', runs(parts.join(' · ')) + (date ? `<w:r><w:tab/></w:r>${runs(date, '<w:b w:val="0"/>')}` : '')));
-    } else if (/^[-*•]\s+/.test(t)) body.push(bullet(runs(t.replace(/^[-*•]\s+/, ''))));
-    else body.push(para(afterName ? 'Contact' : 'Normal', runs(t)));
-    afterName = false;
   }
 
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<w:body>${body.join('')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="792" w:right="864" w:bottom="792" w:left="864" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body>
+<w:body>${body.join('')}<w:sectPr><w:pgSz w:w="${size.w}" w:h="${size.h}"/><w:pgMar w:top="${MARGIN.top}" w:right="${MARGIN.side}" w:bottom="${MARGIN.bottom}" w:left="${MARGIN.side}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body>
 </w:document>`;
 
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="111111"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="40" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:color w:val="000000"/><w:sz w:val="19"/><w:szCs w:val="19"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
-<w:style w:type="paragraph" w:styleId="Name"><w:name w:val="Name"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="20"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Contact"><w:name w:val="Contact"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="160"/></w:pPr><w:rPr><w:color w:val="444444"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="SectionHeading"><w:name w:val="Section Heading"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="BBBBBB"/></w:pBdr><w:spacing w:before="240" w:after="100"/></w:pPr><w:rPr><w:b/><w:caps/><w:spacing w:val="16"/><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Entry"><w:name w:val="Entry"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:tabs><w:tab w:val="right" w:pos="${TAB_RIGHT}"/></w:tabs><w:spacing w:before="140" w:after="30"/></w:pPr><w:rPr><w:b/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Bullet"><w:name w:val="Bullet"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="30"/></w:pPr></w:style>
+<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="${LINK}"/><w:u w:val="single"/></w:rPr></w:style>
 </w:styles>`;
 
   const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="300" w:hanging="220"/></w:pPr><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr></w:lvl></w:abstractNum>
+<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="259" w:hanging="202"/></w:pPr><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/></w:rPr></w:lvl></w:abstractNum>
 <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
 </w:numbering>`;
 
+  const rels = links.map((href, i) => `<Relationship Id="rIdL${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${x(href)}" TargetMode="External"/>`).join('');
   return zip([
     ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>`],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
     ['word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>`],
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${rels}</Relationships>`],
     ['word/document.xml', document],
     ['word/styles.xml', styles],
     ['word/numbering.xml', numbering],

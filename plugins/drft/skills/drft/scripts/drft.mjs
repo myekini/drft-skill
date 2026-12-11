@@ -4,8 +4,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileStem, toDocx, toPdf } from './lib/export.mjs';
-import { assignIds, editableLines, parseResume, render, toHtml } from './lib/resume.mjs';
+import { fileStem, pageFor, toDocx, toHtml, toPdf } from './lib/export.mjs';
+import { assignIds, editableLines, parseResume, render } from './lib/resume.mjs';
 import { TELLS, checkEdit, checkImport, checkStuffing, lintResume, parseMove } from './lib/tells.mjs';
 import { TOOLS, hasTerm, terms, wordList } from './lib/text.mjs';
 import { measureVoice, voiceMarkdown } from './lib/voice.mjs';
@@ -42,6 +42,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--source') flags.source = argv[++i];
   else if (a === '--tells') flags.tells = true;
   else if (a === '--no-pdf') flags.noPdf = true;
+  else if (a === '--page') flags.page = String(argv[++i] ?? '').toLowerCase();
+  else if (a.startsWith('--page=')) flags.page = a.slice(7).toLowerCase();
   else if (a === '-h' || a === '--help') flags.help = true;
   else if (a === '-v' || a === '--version') flags.version = true;
   else args.push(a);
@@ -335,20 +337,21 @@ function buildApp(app) {
   const { md, overrides, hidden, moves, adds } = expected(ctx, results);
   const html = path.join(app.folder, 'resume.html');
   write(path.join(app.folder, 'resume.md'), md);
-  write(html, toHtml(md));
+  const page = pageFor(md, flags.page);
+  write(html, toHtml(md, { page }));
   const stem = fileStem(md);
   const docx = path.join(app.folder, `${stem}.docx`);
-  fs.writeFileSync(docx, toDocx(md));
+  fs.writeFileSync(docx, toDocx(md, { page }));
   const pdf = path.join(app.folder, `${stem}.pdf`);
   const printed = flags.noPdf ? null : toPdf(html, pdf);
-  return { app: app.slug, folder: app.folder, files: { docx, pdf: printed ? pdf : null, html }, edited: overrides.size, hidden: hidden.size, moved: moves.length, added: adds.length, warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
+  return { app: app.slug, folder: app.folder, page, files: { docx, pdf: printed ? pdf : null, html }, edited: overrides.size, hidden: hidden.size, moved: moves.length, added: adds.length, warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
 }
 
 function printBuilt(app, b) {
   const rel = (p) => path.relative(process.cwd(), p) || p;
   const parts = [`${b.edited} edited`, b.moved ? `${b.moved} moved` : '', b.added ? `${b.added} added` : '', `${b.hidden} hidden`].filter(Boolean).join(', ');
   say('');
-  say(`  ${bold('Ready to send')} ${dim(`· ${parts}. Your base resume is untouched.`)}`);
+  say(`  ${bold('Ready to send')} ${dim(`· ${parts} · ${b.page === 'a4' ? 'A4' : 'US Letter'}. Your base resume is untouched.`)}`);
   if (b.files.pdf) say(`    PDF   ${rel(b.files.pdf)}`);
   say(`    Word  ${rel(b.files.docx)}`);
   if (!b.files.pdf) say(`    Page  ${rel(b.files.html)}  ${dim(flags.noPdf ? '(PDF skipped)' : '(no Chrome or Edge found: open it and print to PDF)')}`);
@@ -490,7 +493,8 @@ function help() {
   ${bold('Keep track')}
   ${bold('drft track')} [app status]           every application, or set one's status (${STATUSES.join(', ')})
 
-  --dir <path>  workspace folder (default ./drft)   --json  machine-readable   --no-pdf  skip the PDF`);
+  --dir <path>  workspace folder (default ./drft)   --json  machine-readable   --no-pdf  skip the PDF
+  --page a4|letter   paper size for the files (default: Letter for the US and Canada, A4 elsewhere)`);
 }
 
 const commands = {

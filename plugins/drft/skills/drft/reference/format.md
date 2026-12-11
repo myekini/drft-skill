@@ -46,6 +46,23 @@ Data engineer with seven years building pipelines. {#b1}
 - Every bullet (`- `) and every paragraph line under a section gets an id from `drft init`. Ids are stable: they never change, even when the text does.
 - `{lock}` after a `##` or `###` locks every line under it. After a single line, it locks that line.
 
+### How it prints
+
+The PDF and Word files use one clean, single-column layout that applicant tracking systems read well. Transcribe so it can find each part:
+
+| Write | Prints as |
+|---|---|
+| `# Name` | the name, large, centered |
+| a plain line under the name (no links, digits or commas) | the headline, bold and centered: `Data Engineer · Payments` |
+| the contact line, items separated by `·` or `\|` | centered, with emails and profile links clickable |
+| `## Section` | an uppercase heading over a rule |
+| `### Title \| Organisation \| Dates` | **Title** \| Organisation, with the dates on the right |
+| a short line straight after a `###` | a small italic line: client, location, or progression |
+| `- bullet` | a bullet |
+| `Label: items` (in any section; for bullets, only in skills sections) | the label in bold |
+
+Paper is US Letter when the contact block names a US state or Canadian province, and A4 otherwise. Pass `--page a4` or `--page letter` to `accept`, `reject` or `export` to choose.
+
 ## Importing a resume
 
 1. **Extract the text with a tool, not by reading it yourself**, and save it unchanged as `original.txt`: `pdftotext -layout resume.pdf original.txt`, or Python (`pypdf`, `python-docx`), or the person's pasted text as is. This is what the import is checked against.
