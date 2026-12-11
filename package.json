@@ -10,6 +10,7 @@
   "files": [
     "plugins/drft/skills/drft/",
     "README.md",
+    "docs/usage.md",
     "LICENSE",
     "CHANGELOG.md"
   ],
