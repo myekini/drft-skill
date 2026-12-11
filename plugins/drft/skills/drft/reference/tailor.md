@@ -20,7 +20,7 @@ Read the job description once. Under `## Requirements`, list each real requireme
 
 Under `## Keywords`, list the exact terms a recruiter or applicant tracking system would search for: tools, methods, domain words. Ten at most.
 
-Run `drft match <app>`. It gives two numbers:
+Run `drft fit <app>`. It gives two numbers:
 
 - **Requirements covered:** the share of the whole job you show.
 - **Of what you actually have:** the share of the requirements you meet that the resume makes visible. **Aim for 90% or more on this one.** It's the honest version of "90% match": everything true is visible, and nothing false is added.
@@ -88,12 +88,12 @@ Then show the edits as diffs (see SKILL.md, "How to show edits") and wait.
 ## 6. Accept and track
 
 ```
-drft accept <app> e1 e3      # only what they chose; rewrites resume.md and resume.html
-drft match <app>             # final numbers and gaps
+drft accept <app> e1 e3      # only what they chose; writes the PDF and Word files
+drft fit <app>               # final numbers and gaps
 drft track <app> applied     # when they send it
 ```
 
-Tell them where `resume.html` is and to print it to PDF. Report the match numbers in one line, and name the real gaps so they can prepare for them.
+Give them the PDF and Word file paths that `drft accept` printed. If there is no PDF (no Chrome or Edge on the machine), tell them to open `resume.html` and print it to PDF. Report the match numbers in one line, and name the real gaps so they can prepare for them.
 
 ## Next application
 

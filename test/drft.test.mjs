@@ -6,13 +6,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { numbers, terms } from '../plugins/drft/skills/drft/scripts/lib/text.mjs';
-import { assignIds, parseResume, render } from '../plugins/drft/skills/drft/scripts/lib/resume.mjs';
+import { assignIds, parseResume, render, toHtml } from '../plugins/drft/skills/drft/scripts/lib/resume.mjs';
+import { fileStem, findBrowser, toPdf } from '../plugins/drft/skills/drft/scripts/lib/export.mjs';
 import { checkEdit, checkStuffing, lintResume } from '../plugins/drft/skills/drft/scripts/lib/tells.mjs';
 import { measureVoice } from '../plugins/drft/skills/drft/scripts/lib/voice.mjs';
 import { parseEdits, parsePlan, setEditStatus } from '../plugins/drft/skills/drft/scripts/lib/workspace.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const cli = path.join(root, 'plugins/drft/skills/drft/scripts/drft.mjs');
+// Tests never launch a browser; the PDF path has its own test below.
+process.env.DRFT_NO_PDF = '1';
 const example = fs.readFileSync(path.join(root, 'examples/alex-morgan.md'), 'utf8');
 
 function ctx(facts = '', job = '', keywords = []) {
@@ -169,6 +172,19 @@ test('end to end: init, new, check, accept, match, track', () => {
   assert.match(fs.readFileSync(path.join(folder, 'resume.html'), 'utf8'), /<li>Built 40 data pipelines/);
   assert.match(fs.readFileSync(path.join(dir, 'resume.md'), 'utf8'), /Built data pipelines for product teams\. \{#b4\}/);
 
+  // and the Word file to send, named after the person.
+  const docx = fs.readFileSync(path.join(folder, 'Alex-Morgan-Resume.docx'));
+  assert.equal(docx.subarray(0, 2).toString(), 'PK');
+  assert.match(docx.toString('utf8'), /Built 40 data pipelines used by six product teams\./);
+  assert.match(docx.toString('utf8'), /word\/numbering\.xml/);
+
+  // export rewrites the files; fit and sync are the clearer names.
+  fs.rmSync(path.join(folder, 'Alex-Morgan-Resume.docx'));
+  assert.match(run('export', slug), /Ready to send/);
+  assert.ok(fs.existsSync(path.join(folder, 'Alex-Morgan-Resume.docx')));
+  assert.equal(JSON.parse(run('fit', slug, '--json')).coverage, 50);
+  assert.match(run('sync'), /Voice re-measured/);
+
   const match = JSON.parse(run('match', slug, '--json'));
   assert.equal(match.coverage, 50);
   assert.equal(match.ofWhatYouHave, 100);
@@ -304,4 +320,24 @@ test('no false positives on terms of art, I/O, or results without a number', () 
   const slop = parseResume('## Experience\n### A | B | 2020\n- Leveraged dynamic synergies; I drove holistic impact.\n');
   const tells = lintResume(slop, measureVoice(slop)).flatMap((r) => r.findings.map((f) => f.tell));
   assert.ok(tells.includes('buzzword-soup') && tells.includes('i-slip'));
+});
+
+test('the PDF prints when a Chromium browser is installed', { skip: !findBrowser() && 'no Chrome, Edge, Chromium or Brave here' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-pdf-'));
+  const html = path.join(dir, 'resume.html');
+  fs.writeFileSync(html, toHtml('# Alex Morgan\n\n## Experience\n- Built 40 data pipelines.\n'));
+  const saved = process.env.DRFT_NO_PDF;
+  delete process.env.DRFT_NO_PDF;
+  try {
+    assert.ok(toPdf(html, path.join(dir, 'out.pdf')));
+    assert.equal(fs.readFileSync(path.join(dir, 'out.pdf')).subarray(0, 5).toString(), '%PDF-');
+  } finally {
+    process.env.DRFT_NO_PDF = saved;
+  }
+});
+
+test('file names come from the name heading', () => {
+  assert.equal(fileStem('# Alex Morgan\n'), 'Alex-Morgan-Resume');
+  assert.equal(fileStem('# José Núñez-Ruiz\n'), 'Jose-Nunez-Ruiz-Resume');
+  assert.equal(fileStem('no heading'), 'Resume');
 });

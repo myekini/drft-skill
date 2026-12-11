@@ -6,15 +6,14 @@ The skill improves a resume you already have. Your agent proposes changes, the c
 
 ## Agent commands
 
-Say what you want in plain language, or invoke the skill explicitly:
+Say what you want in plain language, or use a command:
 
 | Task | Claude Code | Codex |
 |---|---|---|
-| Set up your resume | `/drft init` | `$drft init` |
-| Check your wording | `/drft lint` | `$drft lint` |
-| Tailor for a job | `/drft tailor` | `$drft tailor` |
-| See coverage and gaps | `/drft match` | `$drft match` |
-| Track applications | `/drft track` | `$drft track` |
+| Set up your resume | `/drft:setup` | `$drft set up my resume` |
+| Tailor for a job | `/drft:tailor` + the job description | `$drft tailor` + the job description |
+| See your applications | `/drft:status` | `$drft track` |
+| Check your wording | `/drft:drft lint` | `$drft lint` |
 
 These are messages to your agent, not shell commands. Attach your PDF or Word file when setting up, then paste the job description when tailoring. Your agent extracts the original text and checks the import before proposing improvements. See [importing a resume](../plugins/drft/skills/drft/reference/format.md#importing-a-resume) for the exact process.
 
@@ -24,7 +23,7 @@ These are messages to your agent, not shell commands. Attach your PDF or Word fi
 2. **Ask for facts.** If a line needs a result or a clearer sense of scale, DRFT asks. Confirmed answers go into `facts.md` for future applications.
 3. **Improve the resume.** Put relevant experience first, strengthen weak wording, add a bullet only from confirmed facts, and hide what does not fit this job. Moves stay within the same role; added bullets must cite their source fact.
 4. **Check the changes.** Code checks each proposed change. Blocked changes are fixed or dropped before they are shown to you.
-5. **Choose.** Accept an edit or keep your wording. Each decision rebuilds the job’s `resume.md` and `resume.html`. Open the HTML file and use your browser’s print dialog to save a PDF.
+5. **Choose.** Accept an edit or keep your wording. Each decision writes the files to send: `<Name>-Resume.pdf` and `<Name>-Resume.docx` in the job’s folder. The PDF needs Chrome, Edge, Chromium or Brave on your machine; without one, open `resume.html` and print it to PDF.
 
 The base resume stays unchanged when you tailor or accept edits for a job. To update the base itself, edit `drft/resume.md`, then ask DRFT to re-check it and re-measure your style.
 
@@ -41,18 +40,19 @@ node plugins/drft/skills/drft/scripts/drft.mjs help
 | Command | Does |
 |---|---|
 | `drft init <resume.md> --source <original.txt>` | Import a Markdown resume, measure your style, and check it against the original text |
-| `drft init` | Re-check and re-measure after you edit the base resume or confirmed facts |
-| `drft lint [file]` | Find writing tells and common resume problems. `--tells` lists the 12 tells |
+| `drft sync` | Re-check and re-measure after you edit the base resume or confirmed facts |
+| `drft lint [file]` | What a recruiter notices: writing tells and common resume problems, in a `.md` or `.txt` file. `--tells` lists the 12 tells |
 | `drft new "Company" "Role"` | Start an application |
 | `drft check <app>` | Check proposed changes, the import, and the version to send. Exits 1 if anything is blocked |
-| `drft accept <app> <e1 … \| all>` | Accept changes that pass and rebuild the version to send |
-| `drft reject <app> <e1 … \| all>` | Keep your wording and rebuild the version to send |
-| `drft match <app>` | Report requirement coverage, real gaps, and keywords |
+| `drft accept <app> <e1 … \| all>` | Accept changes that pass and write the PDF and Word files |
+| `drft reject <app> <e1 … \| all>` | Keep your wording and rewrite the files |
+| `drft fit <app>` | Report requirement coverage, real gaps, and keywords |
+| `drft export <app>` | Rewrite the PDF and Word files without changing anything. `--no-pdf` skips the PDF |
 | `drft track [<app> <status>]` | List applications or set a status: `drafting`, `applied`, `interview`, `offer`, `rejected`, or `withdrawn` |
 
-`<app>` is the application folder’s slug; the company name can also resolve an application when it is unambiguous. Use `--dir <path>` to select a workspace other than `./drft`, and `--json` with `lint`, `check`, or `match` for structured results.
+`<app>` is the application folder’s slug; the company name can also resolve an application when it is unambiguous. Use `--dir <path>` to select a workspace other than `./drft`, and `--json` with `lint`, `check`, or `fit` for structured results. The old names `match` and `init` with no file still work.
 
-## Match scores
+## Fit scores
 
 DRFT reports two numbers so an actual gap is not confused with experience that is merely hard to find. Example output from the Ledgerline sample:
 

@@ -17,7 +17,7 @@
 
 **A free resume skill for Claude Code and Codex.** Bring your resume and a job description. DRFT strengthens your lines, puts the most relevant experience first, and adds only facts you confirm. It keeps your voice. You choose every change.
 
-Your original stays intact. Each job gets its own tailored Markdown file and a print-ready HTML page you can save as PDF.
+Your original stays intact. Each job gets its own tailored resume as a PDF and a Word file, ready to send.
 
 ## Install
 
@@ -39,6 +39,8 @@ Attach your PDF, Word file, or resume text and say:
 > Set up DRFT with my resume.
 
 Then paste a job description and ask it to tailor your resume.
+
+In Claude Code you can also use the commands: `/drft:setup`, `/drft:tailor`, `/drft:status`.
 
 Requires Node 18 or later. The skill is free and MIT licensed; tailoring uses your own Claude or Codex plan.
 
@@ -65,7 +67,7 @@ It proposes:
 
 > Built **40** data pipelines **used by six** product teams.
 
-The edit passes the code check because the numbers came from a fact you confirmed. Accept it or keep your original wording. Accepted edits build the version for that job, ready to review and print to PDF.
+The edit passes the code check because the numbers came from a fact you confirmed. Accept it or keep your original wording. Accepted edits build the version for that job as a PDF and a Word file.
 
 This example uses the [Alex Morgan sample](examples/alex-morgan.md). The confirmed-fact edit is also covered by the [checker tests](test/drft.test.mjs).
 

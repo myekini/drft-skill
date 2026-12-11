@@ -3,7 +3,7 @@ name: drft
 description: "Make a resume stronger and tailor it to a job description the way a good resume editor would, in the writer's own voice and without inventing facts, and track every application. Use when someone wants to tailor, update, check or improve a resume or CV, pastes a job description, asks how well they match a role, wants to find AI-sounding 'resume slop', or wants to keep track of which resume went to which job. Edits are line-level changes that a zero-token checker must pass before they can be accepted."
 license: MIT
 user-invocable: true
-argument-hint: "[init · lint · tailor <job> · match · track] [target]"
+argument-hint: "[setup · lint · tailor <job> · fit · track] [target]"
 ---
 
 # DRFT: AI edits. You decide.
@@ -24,6 +24,7 @@ drft/source.txt       the original resume text, as extracted. Never edit it
 drft/voice.md         measured writing style
 drft/facts.md         facts the person confirmed: the only new material edits may use
 drft/applications/<slug>/  job.md · plan.md · edits.md · resume.md · resume.html
+                           <Name>-Resume.pdf · <Name>-Resume.docx   (the files to send)
 ```
 
 If `node` can't run here (for example, in a chat with no code execution), follow [reference/tells.md](reference/tells.md) by hand and tell the person, once, that the automatic checks did not run.
@@ -35,10 +36,11 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 | "set up", shares a resume, `init` | Import: [reference/format.md](reference/format.md#importing-a-resume) |
 | "check my resume", "improve my resume", "does it sound like AI", `lint` | `drft lint`, then explain the top 3 fixes in plain words. Offer to make them as edits, asking for any missing facts first |
 | pastes a job description, "tailor", `tailor` | Tailor: [reference/tailor.md](reference/tailor.md) |
-| "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. This also rewrites the version to send. Tell them to open `resume.html` and print to PDF |
-| "how well do I match", `match` | `drft match <app>` and report both numbers and the real gaps |
+| "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. This also rewrites the files to send. Tell them the PDF and Word file paths it prints. If it found no Chrome or Edge, there is no PDF: tell them to open `resume.html` and print to PDF |
+| "how well do I match", `fit` | `drft fit <app>` and report both numbers and the real gaps |
 | "I applied", "I got an interview", `track` | `drft track <app> <status>`; `drft track` to show everything |
-| "I changed my resume", "add this job" | They edit `resume.md` (new facts go in `facts.md`), then `drft init` with no file to re-check and re-measure |
+| "I changed my resume", "add this job" | They edit `resume.md` (new facts go in `facts.md`), then `drft sync` to re-check and re-measure |
+| "send me the PDF", "I need a Word file" | `drft export <app>` and give them the paths |
 
 ## Rules that never bend
 

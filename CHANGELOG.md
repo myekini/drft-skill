@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 · 2026-12-11
+
+Files you can send, and commands you can find.
+
+- **PDF and Word files.** Accepting edits now writes `<Name>-Resume.pdf` and `<Name>-Resume.docx` for each job. The Word file is built with no dependencies. The PDF is printed by Chrome, Edge, Chromium or Brave if one is installed; otherwise open `resume.html` and print it. `--no-pdf` skips it.
+- **Claude Code commands:** `/drft:setup`, `/drft:tailor`, `/drft:status`.
+- **Clearer names.** `drft sync` re-checks after you edit your resume yourself (was `drft init` with no file). `drft fit` reports coverage and gaps (was `drft match`). `drft export` rewrites the files to send. The old names still work.
+- `drft accept` ends with the files to send and the next step.
+- The usage guide showed `/drft init` for Claude Code; plugin skills are namespaced, so it's `/drft:setup` or `/drft:drft`.
+
 ## 0.3.0 · 2026-12-10
 
 DRFT now improves a resume the way a good resume editor would, not just checks it. The checker still stops only one thing: facts you didn't give it.
