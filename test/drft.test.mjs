@@ -391,8 +391,81 @@ test('fit: unclear requirements are listed, not counted; facts can be cited; cha
   assert.deepEqual(fit.problems, []);
   const changes = fs.readFileSync(path.join(folder, 'changes.md'), 'utf8');
   assert.match(changes, /e1 · reworded:\*\* Built 40 data pipelines/);
-  assert.match(changes, /\| 40 \| e1 \| f1, backed by evidence \|/);
+  assert.match(changes, /\| 40 \| e1 \| f1, backed by evidence \(team wiki, 2025\) \|/);
   assert.match(changes, /Where does "40" come from/);
   assert.match(changes, /Kubernetes\*\*, and your resume doesn't show it/);
   assert.match(changes, /Unclear: \*\*Top-tier company experience\*\*/);
+});
+
+test('0.5: headline edits, quoted citations, "or" lists, a saved copy per job, and the match score', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
+  const run = (...a) => execFileSync(process.execPath, [cli, '--dir', dir, ...a], { encoding: 'utf8' });
+  run('init', path.join(root, 'examples/alex-morgan.md'));
+  fs.writeFileSync(path.join(dir, 'facts.md'), '- f1: Built about 40 data pipelines, used by six product teams. (told DRFT, 2026-12-01)\n');
+  run('new', 'Ledgerline', 'Senior Data Engineer');
+  const [slug] = fs.readdirSync(path.join(dir, 'applications'));
+  const folder = path.join(dir, 'applications', slug);
+  fs.writeFileSync(path.join(folder, 'plan.md'), [
+    '## Requirements',
+    '- [x] Degree in Computer Science or similar — "B.Sc. Computer Science"',
+    '- [x] Python, Scala or Java — b7',
+    '- [~] Pipelines at scale — b4',
+    '- [x] Leadership — "Head of Data at Google"',
+    '- [ ] Kubernetes — gap',
+    '## Keywords',
+    'Spark, Kafka, Terraform',
+  ].join('\n'));
+  fs.writeFileSync(path.join(folder, 'edits.md'), [
+    '## e1 · headline · proposed', 'after: Senior Data Engineer · Pipelines & Platforms', 'why: say the role', '',
+    '## e2 · b4 · proposed', 'before: Built data pipelines for product teams.', 'after: Built 40 data pipelines used by six product teams.', 'why: scale', 'facts: f1', '',
+    '## e3 · headline · rejected', 'after: Kubernetes Platform Engineer', '',
+  ].join('\n'));
+  const check = run('check', slug, '--json');
+  assert.deepEqual(JSON.parse(check).edits[0].findings, []);
+  run('accept', slug, 'e1', 'e2');
+  const md = fs.readFileSync(path.join(folder, 'resume.md'), 'utf8');
+  assert.match(md, /^# Alex Morgan\nSenior Data Engineer · Pipelines & Platforms\nSan Francisco/);
+
+  // A headline can't bring in a tool the sources don't have.
+  const bad = checkEdit({ id: 'e9', op: 'edit', target: 'headline', before: '', after: 'Kubernetes Platform Engineer', hide: false, status: 'proposed' }, { ...ctx(), headline: '', role: 'Senior Data Engineer' });
+  assert.ok(bad.some((f) => f.block));
+  const comma = checkEdit({ id: 'e9', op: 'edit', target: 'headline', before: '', after: 'Data Engineer, Pipelines', hide: false, status: 'proposed' }, { ...ctx(), headline: '', role: '' });
+  assert.ok(comma.some((f) => f.block), 'a comma would print the headline as contact details');
+  const titled = checkEdit({ id: 'e9', op: 'edit', target: 'headline', before: '', after: 'Data Engineer · Product Teams', hide: false, status: 'proposed' }, { ...ctx(), headline: '', role: '' });
+  assert.deepEqual(titled.filter((f) => f.block), [], 'your own words in Title Case are not borrowed');
+
+  const fit = JSON.parse(run('fit', slug, '--json'));
+  assert.equal(fit.requirements[0].status, 'Supported', 'a quoted degree heading counts');
+  assert.equal(fit.requirements[1].status, 'Supported', '"or" needs one of the tools, not all');
+  assert.equal(fit.requirements[3].status, 'Not shown', 'a quote that is not on the page does not count');
+  assert.ok(fit.problems.some((p) => /Head of Data at Google/.test(p)));
+  assert.ok(fit.stale.some((p) => /e2 changed b4/.test(p)), 'a weak row whose line changed asks to be re-marked');
+  const later = new Date(Date.now() + 60_000);
+  fs.utimesSync(path.join(folder, 'plan.md'), later, later);
+  assert.deepEqual(JSON.parse(run('fit', slug, '--json')).stale, [], 'once the plan is saved after the edits, the hint stops');
+  assert.equal(fit.score.parts.length, 3);
+  assert.ok(fit.score.total > 0 && fit.score.total <= 100);
+  assert.match(fit.score.parts[1].detail, /2 of 3/);
+  assert.ok(['strong', 'fair', 'stretch'].includes(fit.score.band));
+
+  // Every version is saved, named for the job, and the tracker shows the score.
+  const saved = path.join(dir, 'resumes', `${fit.score && fs.readFileSync(path.join(folder, 'job.md'), 'utf8').match(/created: (\S+)/)[1]} Ledgerline - Senior Data Engineer`);
+  assert.ok(fs.existsSync(path.join(saved, 'changes.md')));
+  assert.ok(fs.readdirSync(saved).some((f) => f.endsWith('.docx')));
+  assert.match(fs.readFileSync(path.join(dir, 'applications.md'), 'utf8'), new RegExp(`\\| ${fit.score.total}/100 \\|`));
+
+  const changes = fs.readFileSync(path.join(folder, 'changes.md'), 'utf8');
+  assert.match(changes, /## Match score[\s\S]*Not an ATS result/);
+  assert.match(changes, /e1 · new headline:\*\* Senior Data Engineer · Pipelines & Platforms/);
+  assert.match(changes, /f1, you told DRFT on 2026-12-01/);
+  assert.doesNotMatch(changes, /told DRFT \(told DRFT/);
+});
+
+test('0.5: a result copied from another line is a moved fact, and a paragraph is judged by its sentences', () => {
+  const c = ctx();
+  const summary = c.resume.byId.get('b1');
+  const moved = checkEdit(edit('b1', summary.text, 'Data engineer with seven years building pipelines; cut warehouse query costs by 35% by partitioning the largest tables.'), c);
+  assert.ok(!moved.some((f) => f.block), JSON.stringify(moved));
+  const para = parseResume('## Summary\nData engineer with seven years of pipelines. Built batch ETL serving product teams across the company every single day. Cut warehouse costs by partitioning the largest tables in the warehouse for analysts. Led a team of four engineers through a platform rebuild. {#b1}\n');
+  assert.ok(!lintResume(para, null).some((r) => r.findings.some((f) => f.tell === 'wall-of-text')));
 });

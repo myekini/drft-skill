@@ -64,6 +64,18 @@ export function parseResume(text) {
   return { lines, byId };
 }
 
+// The headline: the plain line under the name, before the contact details ("Data Engineer · Payments").
+const LINKISH = /@|https?:\/\/|www\.|\b[\w-]+\.(com|io|dev|org|net|me|co|ai|app|uk|ng)\b/i;
+export const isHeadlineText = (t) => !LINKISH.test(t) && !/\d|,/.test(t);
+export function headlineOf(parsed) {
+  for (const l of parsed.lines) {
+    if (l.kind === 'h2') return null;
+    if (l.kind !== 'header') continue;
+    return isHeadlineText(l.text) ? l : null;
+  }
+  return null;
+}
+
 export const editableLines = (parsed) => parsed.lines.filter((l) => l.kind === 'bullet' || l.kind === 'para');
 
 // Give every editable line an id, keeping the ones it already has.
@@ -119,9 +131,13 @@ export function arrange(parsed, { moves = [], adds = [] } = {}) {
 
 export function render(parsed, { overrides = new Map(), hidden = new Set(), moves = [], adds = [] } = {}) {
   const out = [];
+  const headline = headlineOf(parsed);
+  const newHeadline = overrides.get('headline');
   for (const l of arrange(parsed, { moves, adds })) {
     if (l.id && hidden.has(l.id)) continue;
-    const text = (l.id && overrides.get(l.id)) || l.text;
+    const text = (l.id && overrides.get(l.id)) || (newHeadline && l === headline ? newHeadline : l.text);
+    // No headline yet: a new one goes straight under the name.
+    if (newHeadline && !headline && l.kind === 'h1') { out.push(`# ${text}`, newHeadline); continue; }
     if (l.kind === 'blank') out.push('');
     else if (l.kind === 'h1') out.push(`# ${text}`);
     else if (l.kind === 'h2') out.push(`## ${text}`);

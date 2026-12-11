@@ -59,7 +59,7 @@ export function withFrontMatter(data, body) {
 //   facts: f1
 // "## e2 · hide b7 · proposed" leaves b7 out of this version only.
 // "## e1 · b4 · proposed", or with an operation: "hide b1", "move b5", "add after b4".
-const EDIT_HEAD = /^##\s+(e\d+)\s*[·|•-]\s*(?:(hide|move|add after|add)\s+)?([a-z]\d+)\s*[·|•-]\s*(proposed|accepted|rejected)\s*$/i;
+const EDIT_HEAD = /^##\s+(e\d+)\s*[·|•-]\s*(?:(hide|move|add after|add)\s+)?([a-z]\d+|headline)\s*[·|•-]\s*(proposed|accepted|rejected)\s*$/i;
 const opOf = (word) => (word ? word.toLowerCase().split(/\s+/)[0] : 'edit');
 const opWord = { edit: '', hide: 'hide ', move: 'move ', add: 'add after ' };
 
@@ -122,12 +122,16 @@ export function parsePlan(text) {
       const r = raw.match(/^\s*[-*]\s+\[( |x|X|~|\?)\]\s+(.*)$/);
       if (!r) continue;
       const [label, evidence = ''] = r[2].split(/\s+(?:—|--|->)\s+/);
+      // Quoted text cites what has no id, like a degree in a heading: "B.Sc. Statistics".
+      const quotes = [...evidence.matchAll(/["“]([^"”]{2,})["”]/g)].map((m) => m[1].trim());
+      const bare = evidence.replace(/["“][^"”]*["”],?/g, ' ');
       requirements.push({
         mark: r[1].toLowerCase(),
         label: label.trim(),
         // Ids cite resume lines (b4), accepted new lines (e5) or confirmed facts (f2).
-        ids: evidence.match(/\b[bef]\d+\b/g) ?? [],
-        note: evidence.replace(/\b[bef]\d+\b,?/g, '').trim(),
+        ids: bare.match(/\b[bef]\d+\b/g) ?? [],
+        quotes,
+        note: bare.replace(/\b[bef]\d+\b,?/g, '').replace(/\s+/g, ' ').replace(/^[\s,:;]+|[\s,:;]+$/g, '').trim(),
       });
     } else if (section.startsWith('keyword')) {
       for (const k of raw.split(',')) if (k.trim() && !k.trim().startsWith('<')) keywords.push(k.trim());

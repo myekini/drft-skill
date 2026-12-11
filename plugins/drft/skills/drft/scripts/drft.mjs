@@ -5,16 +5,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileStem, pageCount, pageFor, toDocx, toHtml, toPdf } from './lib/export.mjs';
-import { assignIds, editableLines, parseResume, render } from './lib/resume.mjs';
-import { TELLS, checkEdit, checkImport, checkStuffing, lintResume, parseMove } from './lib/tells.mjs';
-import { TOOLS, hasTerm, numbers, terms, wordList } from './lib/text.mjs';
+import { assignIds, editableLines, headlineOf, parseResume, render } from './lib/resume.mjs';
+import { TELLS, checkEdit, checkImport, checkStuffing, gluedWords, lintResume, parseMove } from './lib/tells.mjs';
+import { TOOLS, hasTerm, norm, numbers, terms, wordList } from './lib/text.mjs';
 import { measureVoice, voiceMarkdown } from './lib/voice.mjs';
 import {
   STATUSES, frontMatter, listApplications, parseEdits, parsePlan, read, resolveApplication,
   setEditStatus, slugify, today, withFrontMatter, write,
 } from './lib/workspace.mjs';
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const tty = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
 const bold = paint(1);
@@ -76,11 +76,18 @@ const resumeCorpus = (resume) => resume.lines.filter((l) => l.kind !== 'blank').
 
 function context(app) {
   const { resume, voice } = loadResume();
-  const plan = parsePlan(read(path.join(app.folder, 'plan.md')));
+  const planFile = path.join(app.folder, 'plan.md');
+  const editsFile = path.join(app.folder, 'edits.md');
+  const plan = parsePlan(read(planFile));
+  // Edits saved after the plan may have made a weak requirement strong.
+  const mtime = (f) => (fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0);
+  plan.older = mtime(editsFile) > mtime(planFile);
   return {
     resume,
     voice,
     resumeText: resumeCorpus(resume),
+    headline: headlineOf(resume)?.text ?? '',
+    role: app.role ?? '',
     facts: read(P.facts),
     job: frontMatter(read(path.join(app.folder, 'job.md'))).body,
     keywords: plan.keywords,
@@ -329,6 +336,12 @@ function cmdDecide(status) {
   printBuilt(app, built);
 }
 
+// Every version is also saved under drft/resumes/<date> <Company> - <Role>/, one folder per job, kept across jobs.
+const safeName = (s) => String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. -]+$/, '');
+function savedFolder(app) {
+  return path.join(dir, 'resumes', safeName(`${app.created || today()} ${app.company ?? ''} - ${app.role ?? ''}`) || app.slug);
+}
+
 function buildApp(app) {
   const { ctx, results } = evaluate(app);
   const accepted = results.filter((r) => r.edit.status === 'accepted');
@@ -345,9 +358,26 @@ function buildApp(app) {
   const pdf = path.join(app.folder, `${stem}.pdf`);
   const printed = flags.noPdf ? null : toPdf(html, pdf);
   const pages = printed ? pageCount(pdf) : null;
+  const fit = ctx.plan.requirements.length ? fitOf(ctx, results, { pages }) : null;
   const changes = path.join(app.folder, 'changes.md');
-  write(changes, changeLog(app, ctx, results, { page, pages }));
-  return { app: app.slug, folder: app.folder, page, pages, files: { docx, pdf: printed ? pdf : null, html, changes }, edited: overrides.size, hidden: hidden.size, moved: moves.length, added: adds.length, warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
+  write(changes, changeLog(app, ctx, results, { page, pages, fit }));
+  const saved = savedFolder(app);
+  fs.mkdirSync(saved, { recursive: true });
+  for (const f of [docx, printed ? pdf : null, changes]) if (f) fs.copyFileSync(f, path.join(saved, path.basename(f)));
+  // The tracker shows each job's score.
+  const job = path.join(app.folder, 'job.md');
+  const { data, body } = frontMatter(read(job));
+  data.score = fit ? `${fit.score.total}` : '';
+  write(job, withFrontMatter(data, body));
+  writeTracker();
+  return { app: app.slug, folder: app.folder, saved, page, pages, score: fit?.score ?? null, files: { docx, pdf: printed ? pdf : null, html, changes }, edited: overrides.size, hidden: hidden.size, moved: moves.length, added: adds.length, warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
+}
+
+const SCORE_NOTE = "how well this version fits the posting, by DRFT's rules. Not an ATS result, not a prediction.";
+function printScore(s, indent = '  ') {
+  const c = s.band === 'strong' ? green : s.band === 'fair' ? yellow : red;
+  say(`${indent}${bold('Match score')} ${c(bold(`${s.total}/100`))} ${c(s.band)}  ${dim(SCORE_NOTE)}`);
+  for (const p of s.parts) say(dim(`${indent}  ${p.name.padEnd(12)} ${String(p.got).padStart(2)}/${p.max}  ${p.detail}`));
 }
 
 function printBuilt(app, b) {
@@ -359,10 +389,14 @@ function printBuilt(app, b) {
   say(`    Word  ${rel(b.files.docx)}`);
   if (!b.files.pdf) say(`    Page  ${rel(b.files.html)}  ${dim(flags.noPdf ? '(PDF skipped)' : '(no Chrome or Edge found: open it and print to PDF)')}`);
   say(`    Notes ${rel(b.files.changes)}  ${dim('what changed, where each claim comes from, what to be ready to explain')}`);
+  say(`    Saved ${rel(b.saved)}  ${dim('a copy for this job, kept next to every other job')}`);
+  if (b.score) { say(''); printScore(b.score); }
+  else say(dim(`  No match score yet: map the posting in plan.md, then build again.`));
   if (b.pages > 2) say(`  ${yellow('!')} ${b.pages} pages. Most recruiters expect one or two: hide the lines that help this job least.`);
   for (const f of b.warnings) printFinding(f, '  ');
+  say('');
   say(dim('  Open the PDF and read it once before you send it.'));
-  say(dim(`  Next: drft fit ${app.slug} to see requirement coverage, or drft track ${app.slug} applied once you send it.`));
+  say(dim(`  Next: drft fit ${app.slug} for the full requirement map, or drft track ${app.slug} applied once you send it.`));
 }
 
 // changes.md: what this version changed, where each claim comes from, and what to be ready to explain.
@@ -371,66 +405,84 @@ function factSources(facts) {
   for (const m of String(facts).matchAll(/^\s*-\s*(f\d+):\s*(.*)$/gm)) {
     const tail = m[2].match(/\(([^()]*)\)\s*$/)?.[1] ?? '';
     const evidence = tail.match(/^evidence:\s*(.*)$/i);
-    out.set(m[1], { text: m[2].replace(/\s*\([^()]*\)\s*$/, ''), kind: evidence ? 'backed by evidence' : 'you told DRFT', detail: evidence ? evidence[1] : tail });
+    const when = tail.replace(/^told DRFT,?\s*/i, '');
+    out.set(m[1], {
+      text: m[2].replace(/\s*\([^()]*\)\s*$/, ''),
+      kind: evidence ? 'backed by evidence' : 'you told DRFT',
+      label: evidence ? `backed by evidence (${evidence[1]})` : `you told DRFT${when ? ` on ${when}` : ''}`,
+    });
   }
   return out;
 }
 
 // Numbers and names in after that before didn't have, as written ("1.2 million", not "1200000").
-const NUMBER_PHRASE = /[$£€]?\d[\d.,]*\+?\s?(?:%|percent\b|k\b|m\b|mm\b|bn\b|b\b|x\b|thousand\b|million\b|billion\b)?/gi;
+// The lookbehind skips digits inside words ("tier-1", "B2B").
+const NUMBER_PHRASE = /(?<![\w-])[$£€₦]?\d[\d.,]*\+?\s?(?:%|percent\b|k\b|m\b|mm\b|bn\b|b\b|x\b|thousand\b|million\b|billion\b)?/gi;
 function newClaims(before, after) {
   const had = numbers(before);
   const out = [];
   for (const m of String(after).matchAll(NUMBER_PHRASE)) {
-    const text = m[0].trim();
+    const text = m[0].trim().replace(/[.,]$/, '');
     if ([...numbers(text)].some((n) => !had.has(n)) && !out.some((c) => c.text === text)) out.push({ text, number: true });
   }
   for (const t of terms(after).values()) if (!hasTerm(before, t)) out.push({ text: t, number: false });
   return out;
 }
 
-function changeLog(app, ctx, results, { page, pages }) {
+const clip = (s, n = 90) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+function changeLog(app, ctx, results, { page, pages, fit }) {
   const facts = factSources(ctx.facts);
   const accepted = results.filter((r) => r.edit.status === 'accepted');
-  const textOf = (id) => ctx.resume.byId.get(id)?.text ?? id;
+  const { overrides } = expected(ctx, results);
+  const textOf = (id) => (id === 'headline' ? ctx.headline || '(no headline)' : ctx.resume.byId.get(id)?.text ?? id);
+  const finalOf = (id) => overrides.get(id) ?? textOf(id);
   const citesOf = (e) => (e.facts.match(/\bf\d+\b/g) ?? []);
+  const original = resumeCorpus(ctx.resume);
   const lines = [
     `# Changes · ${app.company ?? app.slug} · ${app.role ?? ''}`, '',
     `Built ${today()} · ${page === 'a4' ? 'A4' : 'US Letter'}${pages ? ` · ${pages} page${pages === 1 ? '' : 's'}` : ''}. Your base resume is unchanged.`, '',
-    '## What changed', '',
   ];
+  if (fit) {
+    const s = fit.score;
+    lines.push('## Match score', '', `**${s.total}/100 · ${s.band}.** ${SCORE_NOTE[0].toUpperCase() + SCORE_NOTE.slice(1)}`, '',
+      '| Part | Points | Why |', '|---|---|---|', ...s.parts.map((p) => `| ${p.name} | ${p.got}/${p.max} | ${p.detail} |`), '');
+  }
+  lines.push('## What changed', '');
   if (!accepted.length) lines.push('Nothing yet. This version is your base resume.');
   for (const { edit: e } of accepted) {
     if (e.op === 'hide' || e.hide) lines.push(`- **${e.id} · hidden:** ${textOf(e.target)}`);
-    else if (e.op === 'move') lines.push(`- **${e.id} · moved ${e.to}:** ${textOf(e.target)}`);
+    else if (e.op === 'move') lines.push(`- **${e.id} · moved ${e.to}:** ${finalOf(e.target)}`);
     else if (e.op === 'add') lines.push(`- **${e.id} · added:** ${e.after}`);
-    else lines.push(`- **${e.id} · reworded:** ${e.after}`, `  - Was: ${e.before || textOf(e.target)}`);
+    else lines.push(`- **${e.id} · ${e.target === 'headline' ? 'new headline' : 'reworded'}:** ${e.after}`, `  - Was: ${e.before || textOf(e.target)}`);
     if (e.why) lines.push(`  - Why: ${e.why}`);
-    const cites = citesOf(e).map((id) => (facts.has(id) ? `${id}, ${facts.get(id).kind}${facts.get(id).detail ? ` (${facts.get(id).detail})` : ''}` : id));
+    const cites = citesOf(e).map((id) => (facts.has(id) ? `${id}, ${facts.get(id).label}` : id));
     if (cites.length) lines.push(`  - Source: ${cites.join('; ')}`);
   }
 
-  // Every number and name these edits introduce, and where it came from.
-  const original = resumeCorpus(ctx.resume);
+  // Each number and name new to the resume, and where it came from. Ones moved from another line are counted, not listed.
   const ledger = [];
+  const prep = [];
+  let reused = 0;
   for (const { edit: e } of accepted) {
     if (e.op !== 'edit' && e.op !== 'add') continue;
-    const before = e.op === 'add' ? '' : e.before || textOf(e.target);
-    for (const claim of newClaims(before, e.after)) {
+    const fresh = [];
+    for (const claim of newClaims(e.op === 'add' ? '' : e.before || textOf(e.target), e.after)) {
       const same = (text) => (claim.number ? [...numbers(claim.text)].some((n) => numbers(text).has(n)) : hasTerm(text, claim.text));
       const id = citesOf(e).find((f) => facts.has(f) && same(facts.get(f).text));
-      const origin = id ? `${id}, ${facts.get(id).kind}` : same(original) ? 'your original resume' : 'not traced: check it';
-      ledger.push(`| ${claim.text} | ${e.id} | ${origin} |`);
+      if (!id && same(original)) { reused++; continue; }
+      fresh.push(claim);
+      ledger.push(`| ${claim.text} | ${e.id} | ${id ? `${id}, ${facts.get(id).label}` : 'not traced: check it'} |`);
     }
+    if (!fresh.length) continue;
+    const num = fresh.find((c) => c.number);
+    const names = fresh.filter((c) => !c.number).map((c) => c.text);
+    const q = num ? `Where does "${num.text}" come from, and how was it measured?` : `Be ready to say where you used ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} and what you did with ${names.length > 1 ? 'them' : 'it'}.`;
+    prep.push(`- **${e.id}** ("${clip(e.after)}"): ${q}`);
   }
-  if (ledger.length) lines.push('', '## Where each new claim comes from', '', 'DRFT checks that each claim traces to your sources. It cannot check that your sources are true.', '', '| Claim | Edit | Source |', '|---|---|---|', ...ledger);
-
-  const prep = [];
-  for (const { edit: e } of accepted) {
-    if (e.op !== 'edit' && e.op !== 'add') continue;
-    const fresh = newClaims(e.op === 'add' ? '' : e.before || textOf(e.target), e.after).find((c) => c.number);
-    const q = fresh ? `Where does "${fresh.text}" come from, and how was it counted?` : 'What was your part, and what changed because of it?';
-    prep.push(`- "${e.after}" ${q}`);
+  if (ledger.length || reused) {
+    lines.push('', '## Where each new claim comes from', '', 'DRFT checks that each claim traces to your sources. It cannot check that your sources are true.', '');
+    if (ledger.length) lines.push('| Claim | Edit | Source |', '|---|---|---|', ...ledger);
+    if (reused) lines.push('', `${reused} other number${reused === 1 ? '' : 's'} and name${reused === 1 ? '' : 's'} moved from elsewhere in your original resume.`);
   }
   for (const r of ctx.plan.requirements.filter((x) => x.mark === ' ')) prep.push(`- The job asks for **${r.label}**, and your resume doesn't show it. Have an honest answer ready.`);
   for (const r of ctx.plan.requirements.filter((x) => x.mark === '?')) prep.push(`- Unclear: **${r.label}**${r.note ? ` (${r.note})` : ''}. Ask the recruiter rather than guess.`);
@@ -449,60 +501,111 @@ function cmdBuild() {
 const GENERIC = new Set(['experience', 'years', 'year', 'strong', 'ability', 'skills', 'skill', 'knowledge', 'working', 'work', 'with', 'using', 'excellent', 'proven', 'track', 'record', 'understanding', 'familiarity', 'familiar', 'plus', 'preferred', 'required', 'degree', 'equivalent', 'field', 'related', 'including', 'least', 'more', 'other', 'such', 'that', 'this', 'their', 'have', 'from', 'into', 'across', 'within', 'environment']);
 const stem = (w) => (w.length >= 5 ? w.slice(0, 5) : w);
 function shares(label, evidence) {
-  // A requirement that names a tool or skill needs a citation that names it too.
+  // A requirement that names tools needs a citation that names them: all of them, or one when the posting says "or".
   const named = [...terms(label).values(), ...TOOLS.filter((t) => hasTerm(label, t))];
-  if (named.length) return named.every((t) => hasTerm(evidence, t));
+  const anyOf = /\bor\b|\/|\be\.g\.|\bsuch as\b|\betc\b|…|\([^)]*,[^)]*\)/i.test(label);
+  if (named.length) return anyOf ? named.some((t) => hasTerm(evidence, t)) : named.every((t) => hasTerm(evidence, t));
   const want = wordList(label).filter((w) => w.length >= 4 && !GENERIC.has(w));
   if (!want.length) return true;
   const have = new Set(wordList(evidence).map(stem));
   return want.some((w) => have.has(stem(w)) || hasTerm(evidence, w));
 }
 
-// Fit: an honest map, not a score to chase. Unclear requirements are listed, never counted.
+// Format points: what any parser and any recruiter needs to read the page.
+function formatChecks(md, pages) {
+  const lines = md.split('\n');
+  const firstSection = lines.findIndex((l) => /^##\s/.test(l));
+  const head = lines.slice(0, firstSection < 0 ? 4 : firstSection).join(' ');
+  const sections = lines.filter((l) => /^##\s/.test(l)).map((l) => l.toLowerCase());
+  const entries = lines.filter((l) => /^###\s/.test(l));
+  return [
+    { ok: /@|\+?\d[\d\s().-]{7,}\d/.test(head), fix: 'add an email or phone under your name' },
+    { ok: sections.some((h) => /experience|employment|work history/.test(h)) && sections.some((h) => /education|skills/.test(h)), fix: 'use standard section names (Experience, Education, Skills)' },
+    { ok: entries.length > 0 && entries.every((e) => /\b(19|20)\d{2}\b|present|current/i.test(e)), fix: 'date every role' },
+    { ok: pages ? pages <= 2 : wordList(md).length <= 1100, fix: 'keep it to two pages' },
+    { ok: !gluedWords(md) && !/!\[|^\s*\|?\s*:?-{3,}:?\s*\|/m.test(md), fix: 'plain text only: no run-together words, tables or images' },
+  ];
+}
+
+// The match score: requirements 60, keywords 25, format 15. Requirements carry it, so keywords alone can't make a weak fit look strong.
+function scoreOf({ coverage, clear, kwFound, keywords, md, pages }) {
+  const checks = formatChecks(md, pages);
+  const passed = checks.filter((c) => c.ok).length;
+  const parts = [];
+  if (clear) parts.push({ name: 'Requirements', got: (coverage / 100) * 60, max: 60, detail: `${coverage}% of ${clear} clear requirement${clear === 1 ? '' : 's'} shown` });
+  if (keywords.length) parts.push({ name: 'Keywords', got: (kwFound.length / keywords.length) * 25, max: 25, detail: `${kwFound.length} of ${keywords.length} of the posting's keywords present` });
+  parts.push({ name: 'Format', got: (passed / checks.length) * 15, max: 15, detail: passed === checks.length ? 'contact, standard sections, dated roles, length, plain text' : checks.filter((c) => !c.ok).map((c) => c.fix).join('; ') });
+  const max = parts.reduce((a, p) => a + p.max, 0);
+  const total = Math.round((parts.reduce((a, p) => a + p.got, 0) / max) * 100);
+  return { total, band: total >= 85 ? 'strong' : total >= 65 ? 'fair' : 'stretch', parts: parts.map((p) => ({ ...p, got: Math.round(p.got) })) };
+}
+
+// Fit: an honest map of the posting. Unclear requirements are listed, never counted.
 const STATUS = { x: 'Supported', '~': 'Buried or weak', ' ': 'Gap', '?': 'Unclear' };
-function cmdMatch() {
-  const app = appOrFail();
-  const { ctx, results } = evaluate(app);
+function fitOf(ctx, results, { pages = null } = {}) {
   const { requirements, keywords } = ctx.plan;
-  if (!requirements.length) fail(`No requirements in ${app.slug}/plan.md yet. Map the job description first.`);
   const { md: built, hidden, overrides } = expected(ctx, results);
-  const added = new Map(results.filter((r) => r.edit.status === 'accepted' && r.edit.op === 'add').map((r) => [r.edit.id, r.edit.after]));
+  const flat = norm(built.replace(/[*_#|]/g, ' ')).toLowerCase();
+  const onVersion = (q) => flat.includes(norm(q.replace(/[*_#|]/g, ' ')).toLowerCase());
+  const accepted = results.filter((r) => r.edit.status === 'accepted');
+  const added = new Map(accepted.filter((r) => r.edit.op === 'add').map((r) => [r.edit.id, r.edit.after]));
+  // Lines accepted edits changed: a row marked weak before them may now be supported.
+  const changedBy = new Map(accepted.filter((r) => r.edit.op === 'edit' || r.edit.op === 'move').map((r) => [r.edit.target, r.edit.id]));
   const factIds = new Set([...String(ctx.facts).matchAll(/^\s*-\s*(f\d+):/gm)].map((m) => m[1]));
   const factText = (id) => String(ctx.facts).match(new RegExp(`^\\s*-\\s*${id}:\\s*(.*)$`, 'm'))?.[1] ?? '';
 
   const problems = [];
+  const stale = [];
   const rows = [];
-  let score = 0;
+  let points = 0;
   for (const r of requirements) {
-    // A requirement can cite a resume line (b4), an accepted new line (e5) or a confirmed fact (f2).
-    // Gaps and unclear rows cite nothing on the page, so their ids are not checked.
-    const cited = r.mark === 'x' || r.mark === '~' ? r.ids : [];
-    const missing = cited.filter((id) => !ctx.resume.byId.has(id) && !added.has(id) && !factIds.has(id));
+    // Evidence: a resume line (b4), an accepted new line (e5), a confirmed fact (f2) or quoted text from the page ("B.Sc. Statistics").
+    const counted = r.mark === 'x' || r.mark === '~';
+    const quotes = counted ? r.quotes ?? [] : [];
+    const missing = (counted ? r.ids : []).filter((id) => !ctx.resume.byId.has(id) && !added.has(id) && !factIds.has(id));
+    const absent = quotes.filter((q) => !onVersion(q));
     const gone = r.ids.filter((id) => hidden.has(id));
     if (missing.length) problems.push(`"${r.label}" cites ${missing.join(', ')}, which don't exist.`);
+    if (absent.length) problems.push(`"${r.label}" quotes ${absent.map((q) => `"${q}"`).join(', ')}, which isn't on this version.`);
     if (gone.length) problems.push(`"${r.label}" cites ${gone.join(', ')}, hidden in this version.`);
-    const valid = r.ids.length > 0 && !missing.length && gone.length < r.ids.length;
+    const visible = r.ids.filter((id) => !hidden.has(id));
+    const valid = !missing.length && !absent.length && visible.length + quotes.length > 0;
     // A citation has to say something about the requirement, not just exist.
-    const evidence = r.ids.filter((id) => !hidden.has(id)).map((id) => added.get(id) ?? overrides.get(id) ?? ctx.resume.byId.get(id)?.text ?? factText(id)).join(' ');
+    const evidence = [...visible.map((id) => added.get(id) ?? overrides.get(id) ?? ctx.resume.byId.get(id)?.text ?? factText(id)), ...quotes].join(' ');
     const proven = !valid || shares(r.label, evidence + ' ' + ctx.facts);
     let status = STATUS[r.mark];
-    if (r.mark === 'x' && valid && !proven) { problems.push(`"${r.label}" cites ${r.ids.join(', ')}, but they don't mention it. Shown as weak until they do.`); status = STATUS['~']; }
-    if ((r.mark === 'x' || r.mark === '~') && !valid) status = 'Not shown';
+    if (r.mark === 'x' && valid && !proven) { problems.push(`"${r.label}" cites ${[...r.ids, ...quotes.map((q) => `"${q}"`)].join(', ')}, but they don't mention it. Shown as weak until they do.`); status = STATUS['~']; }
+    if (counted && !valid) status = 'Not shown';
     // A fact the person told DRFT supports a requirement, but a recruiter only sees what is on the page.
-    const onPage = r.ids.some((id) => !id.startsWith('f') && !hidden.has(id));
+    const onPage = quotes.length > 0 || visible.some((id) => !id.startsWith('f'));
     if (r.mark === 'x' && valid && proven && !onPage) status = 'True, not on the page';
-    if (r.mark !== '?') score += status === STATUS.x ? 1 : status === STATUS['~'] || status === 'True, not on the page' ? 0.5 : 0;
-    rows.push({ requirement: r.label, status, evidence: r.ids.join(', '), note: r.note });
+    if (r.mark === '~' && ctx.plan.older) {
+      const by = r.ids.filter((id) => changedBy.has(id) || added.has(id)).map((id) => (added.has(id) ? id : `${changedBy.get(id)} changed ${id}`));
+      if (by.length) stale.push(`"${r.label}" is marked weak, but ${by.join(', ')} since. Re-mark it in plan.md if it is now supported.`);
+    }
+    if (r.mark !== '?') points += status === STATUS.x ? 1 : status === STATUS['~'] || status === 'True, not on the page' ? 0.5 : 0;
+    rows.push({ requirement: r.label, status, evidence: [...r.ids, ...(r.quotes ?? []).map((q) => `"${q}"`)].join(', '), note: r.note });
   }
   const clear = requirements.filter((r) => r.mark !== '?');
   const gaps = requirements.filter((r) => r.mark === ' ');
   const unclear = requirements.filter((r) => r.mark === '?');
   const met = clear.length - gaps.length;
-  const coverage = clear.length ? Math.round((score / clear.length) * 100) : 0;
-  const ofMet = met ? Math.round((score / met) * 100) : 0;
+  const coverage = clear.length ? Math.round((points / clear.length) * 100) : 0;
+  const ofMet = met ? Math.round((points / met) * 100) : 0;
   const kwFound = keywords.filter((k) => new RegExp(`(^|[^a-z0-9])${k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(built.toLowerCase()));
+  const score = scoreOf({ coverage, clear: clear.length, kwFound, keywords, md: built, pages });
+  return { rows, problems, stale, coverage, ofMet, clear, gaps, unclear, kwFound, keywords, missingKw: keywords.filter((k) => !kwFound.includes(k)), score };
+}
 
-  if (flags.json) return say(JSON.stringify({ requirements: rows, coverage, ofWhatYouHave: ofMet, clear: clear.length, unclear: unclear.map((u) => ({ requirement: u.label, note: u.note })), gaps: gaps.map((g) => g.label), keywords: { found: kwFound, missing: keywords.filter((k) => !kwFound.includes(k)) }, problems }, null, 2));
+function cmdMatch() {
+  const app = appOrFail();
+  const { ctx, results } = evaluate(app);
+  if (!ctx.plan.requirements.length) fail(`No requirements in ${app.slug}/plan.md yet. Map the job description first.`);
+  const pdf = path.join(app.folder, `${fileStem(read(path.join(app.folder, 'resume.md')) || '')}.pdf`);
+  const f = fitOf(ctx, results, { pages: fs.existsSync(pdf) ? pageCount(pdf) : null });
+  const { rows, problems, stale, coverage, ofMet, clear, gaps, unclear, kwFound, keywords, missingKw, score } = f;
+
+  if (flags.json) return say(JSON.stringify({ score, requirements: rows, coverage, ofWhatYouHave: ofMet, clear: clear.length, unclear: unclear.map((u) => ({ requirement: u.label, note: u.note })), gaps: gaps.map((g) => g.label), keywords: { found: kwFound, missing: missingKw }, problems, stale }, null, 2));
   say(bold(`DRFT fit · ${app.company ?? app.slug} · ${app.role ?? ''}`) + dim('  · rules, not a prediction'));
   say('');
   const w = Math.min(46, Math.max(...rows.map((r) => r.requirement.length)));
@@ -512,16 +615,18 @@ function cmdMatch() {
     say(`  ${label}  ${color(r.status.padEnd(22))} ${dim([r.evidence, r.note].filter(Boolean).join(' · '))}`);
   }
   say('');
+  printScore(score);
+  say('');
   say(`  Of what you actually have, visible: ${bold(ofMet + '%')}  ${ofMet >= 90 ? green('✓') : yellow('aim for 90%: make what you have easy to see')}`);
   say(`  Clear requirements covered:        ${bold(coverage + '%')}  ${dim(`(${clear.length} clear${unclear.length ? `, ${unclear.length} unclear and not counted` : ''})`)}`);
   say(`  Keywords present:                  ${kwFound.length} of ${keywords.length}`);
   if (unclear.length) say(dim(`  Unclear: settle these with the recruiter or the posting, don't guess: ${unclear.map((u) => u.label).join('; ')}`));
   if (gaps.length) say(dim(`  Real gaps (not hidden, not invented; prepare to talk about them): ${gaps.map((g) => g.label).join('; ')}`));
-  const missingKw = keywords.filter((k) => !kwFound.includes(k));
   if (missingKw.length) say(dim(`  Missing keywords: ${missingKw.join(', ')}`));
-  if (problems.length) {
+  if (problems.length || stale.length) {
     say('');
     problems.forEach((p) => say(`  ${yellow('!')} ${p}`));
+    stale.forEach((p) => say(`  ${yellow('↻')} ${p}`));
   }
 }
 
@@ -540,13 +645,14 @@ function cmdStatus() {
 
 function writeTracker() {
   const apps = listApplications(dir);
-  const rows = apps.map((a) => `| ${a.company ?? ''} | ${a.role ?? ''} | ${a.status ?? ''} | ${a.created ?? ''} | ${a.applied ?? ''} | [${a.slug}](applications/${a.slug}/) |`);
+  const link = (p) => encodeURI(p.split(path.sep).join('/'));
+  const rows = apps.map((a) => `| ${a.company ?? ''} | ${a.role ?? ''} | ${a.status ?? ''} | ${a.score ? `${a.score}/100` : ''} | ${a.created ?? ''} | ${a.applied ?? ''} | [files](${link(path.relative(dir, savedFolder(a)))}/) · [work](applications/${a.slug}/) |`);
   write(P.tracker, `# Applications
 
 Generated by \`drft track\`. Change a status with \`drft track <application> <status>\`.
 
-| Company | Role | Status | Created | Applied | Folder |
-|---|---|---|---|---|---|
+| Company | Role | Status | Match | Created | Applied | Folders |
+|---|---|---|---|---|---|---|
 ${rows.join('\n')}
 `);
   return apps;

@@ -114,15 +114,15 @@ Then show the edits as diffs (see SKILL.md, "How to show edits") and wait.
 
 ```
 drft accept <app> e1 e3      # only what they chose; writes the PDF, Word file and changes.md
-drft fit <app>               # the final table
+drft fit <app>               # the final table and match score (re-mark plan.md first)
 drft track <app> applied     # when they send it
 ```
 
 Hand over, in this order and briefly:
 
-1. **The files:** the PDF and Word paths `drft accept` printed, and the page count. If it's over two pages, hide more before calling it done. If there's no PDF (no Chrome or Edge), tell them to open `resume.html` and print it to PDF.
+1. **The files:** the PDF and Word paths `drft accept` printed, the page count, and the saved copy in `drft/resumes/<date> <Company> - <Role>/`. If it's over two pages, hide more before calling it done. If there's no PDF (no Chrome or Edge), tell them to open `resume.html` and print it to PDF.
 2. **What changed:** two or three lines. The full list is in `changes.md`.
-3. **Fit:** one line each for the gaps and the unclear rows. Lead with the honest picture, not the percentage.
+3. **Fit:** one line each for the gaps and the unclear rows, then the match score and its band. Lead with the honest picture, not the number. Say what the score is: DRFT's rules for this posting (requirements 60, keywords 25, format 15), not an ATS result and not the odds of an interview. If it's a stretch, say so.
 4. **Be ready to talk about:** point them to that section of `changes.md`. Every number they added is something an interviewer may ask about.
 5. **Read it once.** Ask them to open the PDF and read it before sending. If you can view files, look at it yourself first.
 

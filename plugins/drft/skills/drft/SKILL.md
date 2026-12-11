@@ -25,7 +25,8 @@ drft/voice.md         measured writing style
 drft/facts.md         facts the person confirmed: the only new material edits may use
 drft/applications/<slug>/  job.md · plan.md · edits.md · resume.md · resume.html
                            <Name>-Resume.pdf · <Name>-Resume.docx   (the files to send)
-                           changes.md   (what changed, claim sources, interview prep)
+                           changes.md   (match score, what changed, claim sources, interview prep)
+drft/resumes/<date> <Company> - <Role>/   a copy of the files for every job, kept across jobs
 ```
 
 If `node` can't run here (for example, in a chat with no code execution), follow [reference/tells.md](reference/tells.md) by hand and tell the person, once, that the automatic checks did not run.
@@ -37,8 +38,8 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 | "set up", shares a resume, `init` | Import: [reference/format.md](reference/format.md#importing-a-resume) |
 | "check my resume", "improve my resume", "does it sound like AI", `lint` | `drft lint`, then explain the top 3 fixes in plain words. Offer to make them as edits, asking for any missing facts first |
 | pastes a job description, "tailor", `tailor` | Tailor: [reference/tailor.md](reference/tailor.md) |
-| "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. This also rewrites the files to send. Tell them the PDF and Word file paths and the page count it prints, and point them to `changes.md`. If it found no Chrome or Edge, there is no PDF: tell them to open `resume.html` and print to PDF |
-| "how well do I match", `fit` | `drft fit <app>`. Lead with the requirement table: what's supported, the real gaps, and what's unclear. Then the numbers |
+| "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. This also rewrites the files to send. Tell them the PDF and Word file paths, the page count and the match score it prints, and point them to `changes.md` and the saved copy in `drft/resumes/`. If it found no Chrome or Edge, there is no PDF: tell them to open `resume.html` and print to PDF |
+| "how well do I match", "what are my chances", "ATS score", `fit` | `drft fit <app>`. Lead with the requirement table: what's supported, the real gaps, and what's unclear. Then the match score, described as DRFT's rules, never as an ATS result or the odds of an interview |
 | "I applied", "I got an interview", `track` | `drft track <app> <status>`; `drft track` to show everything |
 | "I changed my resume", "add this job" | They edit `resume.md` (new facts go in `facts.md`), then `drft sync` to re-check and re-measure |
 | "send me the PDF", "I need a Word file" | `drft export <app>` and give them the paths |
@@ -48,11 +49,12 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 
 1. **Never invent.** No number, tool, employer, title, date or scope that isn't in `resume.md` or `facts.md`. If a line would be stronger with a number you don't have, **ask for it**. When the person answers, add it to `facts.md` as `- fN: … (told DRFT, <date>)` before you use it.
 2. **Never copy the job description into the resume as a claim.** A requirement the person doesn't meet is a gap. Gaps stay gaps. Tell them, and suggest how to address it honestly in the interview or cover letter.
-3. **Change lines, not the record.** Headings, job titles, employers, dates and the contact block are off limits. For each application you can:
+3. **Change lines, not the record.** Job titles, employers, dates, degrees and the contact block are off limits. The headline under the name can change (`## e5 · headline`), in words from the resume, facts or the job title, never a title they haven't held. For each application you can:
    - **reword** a line (`## e1 · b4`),
    - **move** a line within its own role so the most relevant comes first (`## e2 · move b4`, `to: before b2`),
    - **add** a line built only from `facts.md` (`## e3 · add after b3`, with `facts: f2`),
-   - **hide** a line that doesn't help this job (`## e4 · hide b1`).
+   - **hide** a line that doesn't help this job (`## e4 · hide b1`),
+   - **set the headline** under the name (`## e5 · headline`).
    The base resume never changes. Format: [reference/format.md](reference/format.md#editsmd).
 4. **Never touch a locked line** (`{lock}`).
 5. **Better, in their voice.** Read `voice.md` before writing any edit. Improve the line the way a strong resume editor would: result first, a specific verb, no filler. Keep their tense, person, punctuation and spelling, and stay near their usual length. The result should sound like the same person on their best day.
@@ -61,7 +63,7 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 8. **The person decides.** Nothing is accepted until they say so.
 9. **Every change goes through drft.** Never write `drft/resume.md`, `source.txt` or an application's `resume.md` yourself after setup. `drft check` compares them with the original and with the accepted edits, and blocks anything that doesn't match.
 10. **Say what the check means, no more.** `drft check` confirms every number and name traces to their original resume or facts.md. It does not prove anything is true. Say "consistent with what you gave me", never "verified".
-11. **Be honest about the fit and the job.** Mark unclear requirements `[?]` instead of guessing. If the posting is generic, call the result a focused adaptation.
+11. **Be honest about the fit and the job.** Mark unclear requirements `[?]` instead of guessing. Re-mark the plan after accepting edits, then run `drft fit`. Never mark a row `[x]` to raise the score. If the posting is generic, call the result a focused adaptation.
 
 ## Saving tokens
 

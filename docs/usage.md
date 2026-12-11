@@ -46,7 +46,7 @@ node plugins/drft/skills/drft/scripts/drft.mjs help
 | `drft check <app>` | Check proposed changes, the import, and the version to send. Exits 1 if anything is blocked |
 | `drft accept <app> <e1 … \| all>` | Accept changes that pass and write the PDF and Word files |
 | `drft reject <app> <e1 … \| all>` | Keep your wording and rewrite the files |
-| `drft fit <app>` | Report requirement coverage, real gaps, and keywords |
+| `drft fit <app>` | Report requirement coverage, real gaps, keywords and the match score |
 | `drft export <app>` | Rewrite the PDF and Word files without changing anything. `--no-pdf` skips the PDF |
 | `drft track [<app> <status>]` | List applications or set a status: `drafting`, `applied`, `interview`, `offer`, `rejected`, or `withdrawn` |
 
@@ -62,6 +62,11 @@ node plugins/drft/skills/drft/scripts/drft.mjs help
   Kubernetes                            Gap                    gap
   Experience at a top company           Unclear                the posting doesn't define "top"
 
+  Match score 80/100 fair
+    Requirements 40/60  67% of 3 clear requirements shown
+    Keywords     25/25  4 of 4 of the posting's keywords present
+    Format       15/15  contact, standard sections, dated roles, length, plain text
+
   Of what you actually have, visible: 100%  ✓
   Clear requirements covered:        67%  (3 clear, 1 unclear and not counted)
 ```
@@ -71,6 +76,10 @@ node plugins/drft/skills/drft/scripts/drft.mjs help
 - **Clear requirements covered:** how much of the clearly stated job your resume shows.
 
 A requirement only counts fully when a line on the page supports it. One backed only by something you told DRFT is true but not yet visible, so it counts half. These are rule-based measures, not predictions of an interview or an ATS ranking.
+
+**The match score** sums those up: requirements shown (60 points), the posting's keywords present (25) and format (15: contact details, standard section names, dated roles, two pages at most, plain text). 85 and up is strong, 65 to 84 fair, below 65 a stretch. Requirements carry most of the weight, so keywords alone can't make a weak fit look strong. It is not an ATS result and does not predict interviews. It appears in `drft fit`, after every accept, in `changes.md`, and in the tracker.
+
+Every accepted version is also saved in `drft/resumes/<date> <Company> - <Role>/` (PDF, Word file and `changes.md`), one folder per job.
 
 The agent writes the requirement map; the checker validates its citations. Review that map as well as the score.
 

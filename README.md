@@ -82,7 +82,8 @@ Every proposed change is checked in code before you decide.
 
 ## What you get for each job
 
-- **A PDF and a Word file**, one clean column, with the page count.
+- **A PDF and a Word file**, one clean column, with the page count. A copy goes in `drft/resumes/<date> <Company> - <Role>/`, so every version you send is kept, named for the job.
+- **A match score out of 100**: requirements shown (60), the posting's keywords (25) and a format any parser can read (15). Strong is 85 and up, fair 65 to 84, stretch below. It's DRFT's rules, not an ATS result or the odds of an interview.
 - **An honest fit table.** Each requirement is supported, buried, a real gap, or unclear. Unclear ones ("top company", eligibility) are listed, never counted.
 - **`changes.md`**: what changed, where each new number or name came from (your original resume, something you told DRFT, or a document you shared), and what an interviewer may ask about it.
 

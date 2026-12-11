@@ -1,6 +1,6 @@
 {
   "name": "drft-resume",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A resume editor for Claude and Codex: tailors your resume to any job in your voice, without inventing facts. The zero-token checker behind the DRFT skill.",
   "type": "module",
   "bin": {

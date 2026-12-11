@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 · 2026-12-11
+
+Found by running DRFT on a real resume against a real job.
+
+- **Match score out of 100** after every accept, in `drft fit`, `changes.md` and the tracker: requirements shown (60), the posting's keywords (25), format (15). Strong 85+, fair 65 to 84, stretch below. Requirements carry it, so keywords can't make a weak fit look strong. Not an ATS result, not a prediction.
+- **Every version saved, named for the job:** `drft/resumes/<date> <Company> - <Role>/` holds the PDF, Word file and `changes.md`. The tracker links to it.
+- **Headline edits:** `## e5 · headline` changes the line under your name, in words from your resume, facts or the job title. No numbers, links or commas.
+- **Quoted citations** in plan.md, for evidence with no id: `"B.Sc. Computer Science"` in a heading.
+- **"Or" means one.** A requirement listing tools with "or", "e.g." or in brackets needs one of them, not all.
+- **A result copied from another line** of your resume warns as a moved fact instead of blocking as an invented number.
+- **Summaries are judged by sentence:** a paragraph is only a wall of text when a sentence is, and voice is compared sentence by sentence.
+- **Clearer `changes.md`:** moved lines show their final text, numbers inside words ("tier-1") aren't claims, results moved from elsewhere are counted rather than listed, interview prep covers only what's new, and each source is named once.
+- **Re-mark reminder:** `drft fit` says when edits are newer than the plan and which weak rows they touched.
+
 ## 0.4.0 · 2026-12-11
 
 Honest about what it knows, better at finding what you've forgotten, and finished files at the end.

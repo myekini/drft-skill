@@ -68,6 +68,7 @@ const finding = (tell, message, extra = {}) => ({ tell, block: TELLS[tell].block
 
 // ctx: { resume (parsed), resumeText, facts, job, voice, keywords }
 export function checkEdit(edit, ctx) {
+  if (edit.target === 'headline') return checkHeadline(edit, ctx);
   const line = ctx.resume.byId.get(edit.target);
   if (!line) return [finding('unknown-line', `There is no editable line ${edit.target} in resume.md.`)];
   if (line.locked) return [finding('locked-line', `${edit.target} is locked. Unlock it in resume.md to edit it.`)];
@@ -86,7 +87,23 @@ export function checkEdit(edit, ctx) {
   }
   const after = norm(edit.after);
   if (!after) return [finding('unknown-line', 'The edit has no "after" text. To drop a line from this version, use "hide".')];
-  return checkText(line.text, after, ctx);
+  return checkText(line.text, after, { ...ctx, kind: line.kind });
+}
+
+// The headline under your name is positioning, not a record: it can be adapted to the job's title.
+// It may use words from the job title (the role in job.md) and anything already in your resume or facts.
+function checkHeadline(edit, ctx) {
+  const current = ctx.headline ?? '';
+  if (edit.before && norm(edit.before) !== norm(current)) return [finding('stale-edit', `Your headline now reads "${current}". Write the edit again against it.`)];
+  const after = norm(edit.after);
+  if (!after) return [finding('unknown-line', 'The headline edit has no "after" text.')];
+  if (/@|https?:\/\/|\d|,/.test(after)) return [finding('unknown-line', 'A headline is a few words of positioning: no numbers, links, contact details or commas (separate parts with "·").')];
+  const role = String(ctx.role ?? '');
+  // Title Case capitalises ordinary words ("A/B Testing"): your own words count in any case.
+  const titled = String(ctx.resumeText ?? '').replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const out = checkText(current, after, { ...ctx, kind: 'header', facts: `${ctx.facts ?? ''}\n${role}\n${titled}` });
+  // A headline sums up the whole resume: it drops old words and borrows from any line by design.
+  return out.filter((f) => !['silent-deletion', 'voice-drift', 'moved-fact'].includes(f.tell));
 }
 
 // "to: before b2" or "to: after b3", inside the same role.
@@ -124,11 +141,15 @@ function checkText(before, after, ctx) {
   }
   // A result with no number is still a claim: "that increased revenue".
   const knownOutcomes = new Set([...outcomeWords(before), ...outcomeWords(facts)]);
+  // A summary pulls results up from other lines: "reducing drop-off by 20%" copied with its number is a moved fact.
+  const copied = [...numbers(after)].some((n) => !beforeNums.has(n) && !factNums.has(n) && resumeNums.has(n));
+  const elsewhere = outcomeWords(others);
   for (const w of wordList(after)) {
     const stem = w.slice(0, 5);
     if (!outcomeWords(w).size || knownOutcomes.has(stem)) continue;
     knownOutcomes.add(stem);
-    out.push(finding('phantom-metric', `"${w}" claims a result your line doesn't state. Ask what actually changed and add it to facts.md.`));
+    if (copied && elsewhere.has(stem)) out.push(finding('moved-fact', `"${w}" is a result from another line of your resume. Make sure it's told the same way.`));
+    else out.push(finding('phantom-metric', `"${w}" claims a result your line doesn't state. Ask what actually changed and add it to facts.md.`));
   }
 
   // 2. Borrowed claim
@@ -169,10 +190,13 @@ function checkText(before, after, ctx) {
     if (isBuzz(after, b) && !isBuzz(before, b) && !v.ownBuzzwords.includes(b)) out.push(finding('buzzword-soup', `"${b}" is chatbot vocabulary. You don't use it.`));
   }
 
-  // 6. Voice drift
-  const wa = wordCount(after);
-  const wb = wordCount(before);
-  if (wb > 0 && wa > wb * 1.6 && wa - wb >= 6) out.push(finding('voice-drift', `${wb} words became ${wa}. Keep the edit close to your length.`));
+  // 6. Voice drift. A paragraph (a summary) is compared sentence by sentence.
+  const sentences = (s) => String(s).split(/(?<=[.!?])\s+/).filter(Boolean);
+  const para = ctx.kind === 'para' || ctx.kind === 'header';
+  const wa = para ? Math.max(...sentences(after).map(wordCount)) : wordCount(after);
+  const wb = para && before ? Math.max(...sentences(before).map(wordCount)) : wordCount(before);
+  if (para && wordCount(after) > wordCount(before) * 1.6 && wordCount(after) - wordCount(before) >= 15) out.push(finding('voice-drift', `${wordCount(before)} words became ${wordCount(after)}. Keep the summary close to its length.`));
+  else if (wb > 0 && wa > wb * 1.6 && wa - wb >= 6) out.push(finding('voice-drift', `${wb} words became ${wa}. Keep the edit close to your length.`));
   else if (v.p90Words && wa > v.p90Words * 1.35 && wa > v.p90Words + 5) out.push(finding('voice-drift', `${wa} words. Your bullets usually stop at ${v.p90Words}.`));
 
   // 7. The "I" slip
@@ -221,7 +245,8 @@ export function lintResume(resume, voice) {
     if (FIRST_PERSON.test(t)) found.push(finding('i-slip', 'first person'));
     if (t.includes('—')) found.push(finding('em-dash', 'em dash'));
     const wc = wordCount(t);
-    if (wc > 35) found.push(finding('wall-of-text', `${wc} words`));
+    const longest = line.kind === 'para' ? Math.max(...t.split(/(?<=[.!?])\s+/).map(wordCount)) : wc;
+    if (longest > 35) found.push(finding('wall-of-text', line.kind === 'para' ? `a ${longest}-word sentence` : `${wc} words`));
     if (line.kind === 'bullet' && RESULT_SECTIONS.test(line.section ?? '') && !/\d/.test(t) && !outcomeWords(t).size && !ACHIEVED.test(t) && wc > 3) found.push(finding('no-result', 'no number or outcome'));
     if (found.length) results.push({ line, findings: found });
   }
