@@ -17,7 +17,7 @@
 
 **A free resume skill for Claude Code and Codex.** Bring your resume and a job description. DRFT strengthens your lines, puts the most relevant experience first, and adds only facts you confirm. It keeps your voice. You choose every change.
 
-Your original stays intact. Each job gets its own tailored resume as a clean, one-column PDF and Word file, ready to send.
+Open the PDF or Word file for the job and read each changed line aloud. The accompanying `changes.md` explains the edits and helps you prepare to discuss them in an interview. Your original resume stays intact.
 
 ## Install
 
@@ -115,6 +115,8 @@ The checker is a set of rules. It can miss a claim or flag good wording. A passi
 |---|---|
 | Use commands or read match scores | [Usage guide](docs/usage.md) |
 | Understand checks and limitations | [Checker rules](plugins/drft/skills/drft/reference/tells.md) |
+| Tailor a resume to a specific posting | [Worked tailoring example](https://usedrft.com/guides/tailor-resume-to-job-description) |
+| Strengthen a bullet without a number | [Examples without metrics](https://usedrft.com/guides/resume-bullets-without-metrics) |
 | Explore your workspace | [Workspace format](plugins/drft/skills/drft/reference/format.md) |
 | Inspect the tailoring process | [Tailoring playbook](plugins/drft/skills/drft/reference/tailor.md) |
 
